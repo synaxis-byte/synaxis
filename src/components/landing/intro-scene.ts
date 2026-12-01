@@ -1,6 +1,7 @@
 import { LOGO_LETTERS, LOGO_X } from "@/components/brand/logo-paths";
 import { drawMicrobot, loadMicrobotSprite } from "@/components/effects/microbot-sprite";
 import { createSmoke, type Smoke } from "./smoke-gl";
+import { createDragonSprite } from "./dragon";
 
 /**
  * The intro: "HELLO." → microbots assemble SYNAXIS and lock into the crisp logo, a full-screen smoke
@@ -9,7 +10,7 @@ import { createSmoke, type Smoke } from "./smoke-gl";
  * of the vortex and past the camera, and the smoke parts onto the real hero. One continuous sequence.
  *
  * Layers (back to front): shell (night sky, lanterns, skyline) · smoke (WebGL ./smoke-gl.ts, or the CSS
- * fallback) · this 2D canvas (dust, orbiting bots, logo, streaks, Baymax) · DOM text and the Enter button.
+ * fallback) · the dragon's shadow (./dragon.ts, multiplied into the clouds) · this 2D canvas (dust, orbiting bots, logo, streaks, Baymax) · DOM text and the Enter button.
  * - The mouse breaks bots off the formed logo near the cursor (a soft hole opens in the solid logo); they
  *   spring back. A tap sends a ripple through it.
  * - Reduced motion: a still frame, then a crossfade. No WebGL, or too slow → layered CSS gradients.
@@ -85,6 +86,8 @@ function glowSprite(inner: string, mid: string) {
 
 export function createIntroScene(opts: {
   canvas: HTMLCanvasElement; glCanvas: HTMLCanvasElement; fallback: HTMLElement; root: HTMLElement; shell: HTMLElement;
+  /** the Dragon Forge dragon's shadow: a small canvas sprite over the smoke, under the 2D layer */
+  dragon: HTMLCanvasElement;
   mode: SceneMode; baymaxSrc: string; forceCss?: boolean; ev: SceneEvents;
   /** ms the cover has already been on screen (since first paint) */
   startAt?: number;
@@ -97,6 +100,8 @@ export function createIntroScene(opts: {
   const dustDot = glowSprite("rgba(255,244,255,1)", "rgba(214,170,255,.5)");
   const fireDot = glowSprite("rgba(255,250,230,1)", "rgba(255,170,80,.6)");
   const emberDot = glowSprite("rgba(255,214,200,1)", "rgba(242,60,72,.75)");
+  const dragon = createDragonSprite(opts.dragon, reduced);
+  let keep = { x: 0, y: 0, rx: 1, ry: 1 };
   const baymax = new Image();
   baymax.decoding = "async";
   if (mode === "full") baymax.src = opts.baymaxSrc;
@@ -138,6 +143,7 @@ export function createIntroScene(opts: {
     cv.style.height = `${H}px`;
     smoke?.resize(W, H);
     smokeDirty = true;
+    dragon.resize(W, H, keep);
     diag = Math.hypot(W, H);
   };
 
@@ -156,6 +162,10 @@ export function createIntroScene(opts: {
     const subTop = oy + lh + g2;
     const l: SceneLayout = { cx, cy, ring: R0, heuserTop: top, logoTop: oy, logoBottom: oy + lh, logoCy: oy + lh / 2, logoW: lw, subTop, btnCy: subTop + subH + g3 + btnH / 2, phone };
     ev.layout(l);
+    // the dragon fades further behind this: the whole stack, Heuser mark to Enter button
+    const bottom = l.btnCy + btnH / 2;
+    keep = { x: cx, y: (top + bottom) / 2, rx: Math.max(lw / 2 + 48, 140), ry: (bottom - top) / 2 + 40 };
+    dragon.resize(W, H, keep);
     // crisp logo art at device resolution
     logoArt.width = layer.width = Math.ceil((lw + PAD * 2) * dpr);
     logoArt.height = layer.height = Math.ceil((lh + PAD * 2) * dpr);
@@ -307,6 +317,8 @@ export function createIntroScene(opts: {
       fallback.style.setProperty("--spin", `${(twist * 57.3).toFixed(1)}deg`);
       fallback.style.filter = bright > 0.01 ? `brightness(${(1 + bright * 0.3).toFixed(2)})` : "";
     }
+
+    dragon.frame((clock - clock0) / 1000, act);
 
     // 2D layer
     ctx.setTransform(1, 0, 0, 1, 0, 0);

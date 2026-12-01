@@ -13,7 +13,7 @@ import { createIntroScene, type IntroScene, type SceneLayout, type SceneMode } f
  *   frame with the same still underneath, and the live smoke fades in over it.
  *   It plays in full on every full page load of "/" (never on client-side navigation). ?intro=full|off overrides.
  * - Full: "HELLO." (already on the cover) where the logo will be → microbots assemble SYNAXIS and lock into the crisp logo,
- *   a smoke nebula churns behind it in a soft energy ring → Heuser mark, subtitle, "Enter the portal" →
+ *   a smoke nebula churns behind it in a soft energy ring, a dragon's shadow glides through the clouds → Heuser mark, subtitle, "Enter the portal" →
  *   dive into the vortex → the smoke parts onto the real hero.
  * - Nothing but the Enter button starts the dive: stray keys while the page opens do nothing.
  * - Reduced motion: a still frame, then a crossfade. Skip intro is always there (and Escape); it skips only this time.
@@ -55,6 +55,7 @@ export function IntroOverlay() {
   const [drawn, setDrawn] = useState(false); // the scene has drawn its first frame
   const canvas = useRef<HTMLCanvasElement>(null);
   const glCanvas = useRef<HTMLCanvasElement>(null);
+  const dragon = useRef<HTMLCanvasElement>(null);
   const fallback = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const shell = useRef<HTMLDivElement>(null);
@@ -140,6 +141,7 @@ export function IntroOverlay() {
     const s = createIntroScene({
       canvas: canvas.current!,
       glCanvas: glCanvas.current!,
+      dragon: dragon.current!,
       fallback: fallback.current!,
       root: root.current!,
       shell: shell.current!,
@@ -205,6 +207,8 @@ export function IntroOverlay() {
       {/* the smoke: WebGL, or (no WebGL / slow device) layered CSS gradients */}
       <canvas ref={glCanvas} aria-hidden className="absolute inset-0" />
       <div ref={fallback} aria-hidden className="intro-smoke-css absolute inset-0 hidden" />
+      {/* the Dragon Forge dragon: a soft shadow multiplied into the clouds, under the dust and the logo (./dragon.ts) */}
+      <canvas ref={dragon} aria-hidden className="pointer-events-none absolute left-0 top-0 opacity-0 mix-blend-multiply will-change-[transform,opacity]" />
       <canvas ref={canvas} aria-hidden className="pointer-events-none absolute inset-0" />
       {/* film grain over everything */}
       <div aria-hidden className="intro-grain pointer-events-none absolute -inset-[50%]" />

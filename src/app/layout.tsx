@@ -5,6 +5,7 @@ import { DeferredEffects } from "@/components/effects/DeferredEffects";
 import { Analytics } from "@/components/analytics/Analytics";
 import "./globals.css";
 import { DEFAULT_DESCRIPTION, DEFAULT_TITLE, SITE_NAME, SITE_URL } from "@/lib/seo";
+import { dragonCoverCss } from "@/components/landing/dragon";
 
 // Display: wide, heavy, geometric with soft outer radii — closest match to the logo lettering.
 const unbounded = Unbounded({ variable: "--font-unbounded", subsets: ["latin"], display: "swap" });
@@ -83,6 +84,8 @@ setTimeout(function(){if(h.dataset.intro&&!h.dataset.introLive){delete h.dataset
 /** Runs before first paint: stored choice, else system preference. */
 const themeScript = `(function(){try{var t=localStorage.getItem("synaxis-theme");if(t!=="medical"&&t!=="battle"){t=matchMedia("(prefers-color-scheme: dark)").matches?"battle":"medical"}document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme="medical"}})()`;
 
+const dragonCover = dragonCoverCss();
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
@@ -95,6 +98,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <script dangerouslySetInnerHTML={{ __html: introScript }} />
+        {/* the intro cover's resting dragon shadow (globals.css), generated from the same paths as the live one */}
+        <style dangerouslySetInnerHTML={{ __html: dragonCover }} />
       </head>
       <body className="min-h-full flex flex-col">
         <a

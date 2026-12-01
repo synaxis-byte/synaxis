@@ -428,6 +428,41 @@ html[data-intro]:not([data-intro="open"])::after { position: fixed; z-index: 200
   }
 }
 html[data-intro]:not([data-intro="open"]) body::before { content: ""; inset: 0; }
+/* The Dragon Forge dragon's shadow resting in the lower left (layout.tsx injects the --intro-dragon* images,
+   generated from components/landing/dragon.ts): where the live one starts its first pass, multiplied into the
+   clouds like the live one. Box = wingspan 65% (phones 78%) of the width × 300/218, centred on REST (14% / 62%).
+   Reduced motion: the smaller, fainter corner still the live intro keeps (STILL in dragon.ts). */
+html[data-intro]:not([data-intro="open"]) body::before {
+  --dragon-img: var(--intro-dragon, none);
+  --dragon-s: 89.45vw;
+  --dragon-x: 14vw;
+  --dragon-y: 62vh;
+  background-image: var(--dragon-img), url("/intro/smoke-landscape.webp");
+  background-image: var(--dragon-img), image-set(url("/intro/smoke-landscape.avif") type("image/avif"), url("/intro/smoke-landscape.webp") type("image/webp"));
+  background-size: var(--dragon-s) var(--dragon-s), cover;
+  background-blend-mode: multiply, normal;
+  background-position: calc(var(--dragon-x) - var(--dragon-s) / 2) calc(var(--dragon-y) - var(--dragon-s) / 2), 50% 46%;
+}
+@supports (height: 1dvh) { html[data-intro]:not([data-intro="open"]) body::before { --dragon-y: 62dvh; } }
+@media (max-width: 639.98px) { html[data-intro]:not([data-intro="open"]) body::before { --dragon-s: 107.34vw; } }
+@media (max-aspect-ratio: 1/1) {
+  html[data-intro]:not([data-intro="open"]) body::before {
+    --dragon-img: var(--intro-dragon-portrait, none);
+    background-image: var(--dragon-img), url("/intro/smoke-portrait.webp");
+    background-image: var(--dragon-img), image-set(url("/intro/smoke-portrait.avif") type("image/avif"), url("/intro/smoke-portrait.webp") type("image/webp"));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-intro]:not([data-intro="open"]) body::before { --dragon-img: var(--intro-dragon-still, none); --dragon-s: 55.46vw; --dragon-x: 11vw; --dragon-y: 70vh; }
+  @supports (height: 1dvh) { html[data-intro]:not([data-intro="open"]) body::before { --dragon-y: 70dvh; } }
+}
+@media (prefers-reduced-motion: reduce) and (max-width: 639.98px) {
+  html[data-intro]:not([data-intro="open"]) body::before { --dragon-s: 66.55vw; }
+}
+@media (prefers-reduced-motion: reduce) and (max-aspect-ratio: 1/1) {
+  html[data-intro]:not([data-intro="open"]) body::before { --dragon-img: var(--intro-dragon-still-portrait, none); }
+}
+
 html[data-intro]:not([data-intro="open"]) body::after {
   content: ""; inset: auto 0 0 0; height: min(36vh, max(150px, 18.75vw));
   background: url("/decor/skyline-night.svg") 50% 100% / cover no-repeat;
