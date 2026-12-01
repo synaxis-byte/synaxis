@@ -7,10 +7,12 @@ export const metadata: Metadata = { title: "Sign in", robots: { index: false } }
 
 export default function LoginPage() {
   return (
-    <div className="mx-auto grid max-w-4xl items-center gap-10 px-4 py-12 sm:px-6 md:grid-cols-[1fr_1.1fr] md:py-20">
+    <div className="login-shell mx-auto grid max-w-4xl items-center gap-10 px-4 py-12 sm:px-6 md:grid-cols-[1fr_1.1fr] md:py-20">
       <div className="hidden md:block">
         <BH6Image id="baymax-wave" sizes="200px" className="mx-auto h-auto w-48" />
-        <p className="mt-6 text-center font-display text-lg font-bold">Hello. I am Baymax, your personal registration companion.</p>
+        {/* globals.css swaps these via :has() once the form reaches the code step, so the page stays a server component. */}
+        <p className="login-guide-idle mt-6 text-center font-display text-lg font-bold">Hello. I am Baymax, your personal registration companion.</p>
+        <p className="login-guide-code mt-6 text-center font-display text-lg font-bold">Check your inbox. I will wait.</p>
       </div>
       <div className="card p-6 sm:p-8">
         <h1 className="font-display text-2xl font-extrabold">Sign in to continue</h1>

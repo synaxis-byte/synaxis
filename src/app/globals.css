@@ -264,6 +264,19 @@ body {
 [data-theme="battle"] .scan-wrap::after { background: linear-gradient(90deg, transparent, rgb(242 75 89 / .3), transparent); }
 @keyframes bh-scan { 0% { left: -30%; opacity: 1 } 100% { left: 110%; opacity: 0 } }
 
+/* Email sign-in code: one box per digit, gentle shake on a wrong code */
+.field.code-box {
+  min-width: 0; flex: 1 1 0; max-width: 3.25rem; height: 3.5rem; padding: 0;
+  text-align: center; font-family: var(--font-mono); font-size: 1.5rem; font-weight: 700;
+  font-variant-numeric: tabular-nums; caret-color: var(--accent);
+}
+.field.code-box:disabled { opacity: .6; }
+@keyframes bh-shake { 0%,100% { transform: none } 20% { transform: translateX(-6px) } 40% { transform: translateX(5px) } 60% { transform: translateX(-3px) } 80% { transform: translateX(2px) } }
+.code-shake { animation: bh-shake calc(360ms * var(--motion-scale)) ease-out 1; }
+.login-guide-code { display: none; }
+.login-shell:has([data-login-step="code"]) .login-guide-idle { display: none; }
+.login-shell:has([data-login-step="code"]) .login-guide-code { display: block; }
+
 /* ---------------------------------------------------------------------
    Wasabi plasma underline for links
    --------------------------------------------------------------------- */
