@@ -3,7 +3,7 @@ import { BOX, DRAGON_OPACITY, MARGIN, PASS_S, SPAN, SPAN_PHONE, SPAN_WIDE, STILL
 /**
  * The intro's critical CSS, inlined in <head> by the root layout (before any stylesheet), so the intro is complete
  * and styled in the very first paint whatever loads later: night backdrop with the still of the real smoke, the
- * gliding dragon, Heuser mark, the crisp SYNAXIS logo, the subtitle, "Enter the portal" and Skip.
+ * dragon gliding across once, Heuser mark, the crisp SYNAXIS logo, the subtitle, "Enter the portal" and Skip.
  * Everything keys off html[data-intro], set by the pre-paint script (layout.tsx) only when the intro plays:
  * - the intro's markup (IntroOverlay, server-rendered) carries style="display:none" and only shows through here;
  * - body::before/::after cover the page with the same backdrop until that markup has been parsed;
@@ -57,11 +57,10 @@ html[data-intro-bots] .intro-logo,html[data-intro-ready] .intro-logo{visibility:
 --ds:${vw(SPAN_PHONE)};--vh:100vh;--m:calc(var(--ds)*${MARGIN});
 --xl:calc(-1*var(--m) - var(--ds)/2);--xr:calc(100vw + var(--m) - var(--ds)/2);--yb:calc(var(--vh) + var(--m) - var(--ds)/2);--yt:calc(-1*var(--m) - var(--ds)/2);
 --ra:calc(atan2(calc(-1*(var(--vh) + 2*var(--m))),calc(100vw + 2*var(--m))) + 90deg);
---rb:calc(atan2(calc(-1*(var(--vh) + 2*var(--m))),calc(-1*(100vw + 2*var(--m)))) + 90deg);
-translate:var(--xl) var(--yb);rotate:var(--ra);animation:intro-dragon ${2 * PASS_S}s linear infinite}
+translate:var(--xr) var(--yt);rotate:var(--ra);animation:intro-dragon ${PASS_S}s linear backwards}
 @supports (height:1dvh){.intro-dragon{--vh:100dvh}}
 @media (min-width:640px){.intro-dragon{--ds:${vw(SPAN_WIDE)}}}
-@keyframes intro-dragon{0%{translate:var(--xl) var(--yb);rotate:var(--ra)}50%{translate:var(--xr) var(--yt);rotate:var(--ra)}50.01%{translate:var(--xr) var(--yb);rotate:var(--rb)}to{translate:var(--xl) var(--yt);rotate:var(--rb)}}
+@keyframes intro-dragon{from{translate:var(--xl) var(--yb)}to{translate:var(--xr) var(--yt)}}
 .intro-root[data-diving] .intro-dragon{opacity:.45;filter:blur(6px);animation:intro-dragon-dive .9s cubic-bezier(.45,0,.55,1) forwards;
 --rd:calc(atan2(calc(-1*(var(--vh) + 1.6*var(--ds))),calc(-1*(100vw + 1.6*var(--ds)))) + 90deg)}
 @media (min-width:640px){.intro-root[data-diving] .intro-dragon{filter:blur(10px)}}

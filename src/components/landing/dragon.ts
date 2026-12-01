@@ -1,8 +1,9 @@
 /**
  * The Dragon Forge dragon: an original top-down silhouette, wings spread in a glide, crossing the intro sky as a
  * soft shadow cast through the clouds. One SVG path, no moving parts. It is pure CSS (intro-critical.ts): an
- * element with this SVG as its background, multiplied into the smoke, gliding corner to corner in straight
- * linear passes from the very first paint, so it needs no JavaScript and never hands over between layers.
+ * element with this SVG as its background, multiplied into the smoke. It glides across once as the page loads,
+ * in a straight linear pass from beyond the bottom-left corner to beyond the top-right one, then stays off
+ * screen. It needs no JavaScript and never hands over between layers.
  *
  * Local units: the dragon faces up (−y), shoulders at the origin, wingspan ≈ 218, head tip y −89, tail tip ≈ +187.
  * The SVG box is 300 × 300 units centred on (0, 50); the element is rotated about its centre to face its travel.
@@ -15,8 +16,8 @@ export const SPAN = 218;
 /** Shadow opacity; the wingspan as a fraction of the screen width on phones (< 640 px) and wider screens. */
 export const DRAGON_OPACITY = 0.32;
 export const SPAN_PHONE = 0.78, SPAN_WIDE = 0.65;
-/** One pass, corner to corner (s), and how far beyond the corners each pass starts and ends (in boxes). */
-export const PASS_S = 3;
+/** The one pass, corner to corner (s), and how far beyond the corners it starts and ends (in boxes). */
+export const PASS_S = 1.8;
 export const MARGIN = 0.42;
 /** Reduced motion: a smaller, fainter still in the lower-left corner (centre as fractions of the screen). */
 export const STILL = { x: 0.11, y: 0.7, scale: 0.62, fade: 0.75 };

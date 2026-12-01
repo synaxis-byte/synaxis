@@ -10,7 +10,7 @@ import { createIntroScene, type IntroScene, type SceneMode } from "./intro-scene
  * Opening sequence (canvas + smoke in ./intro-scene.ts and ./smoke-gl.ts).
  * - The first frame is this component's server-rendered markup, styled by the critical CSS inlined in <head>
  *   (./intro-critical.ts) and shown only when the pre-paint script in app/layout.tsx sets html[data-intro]:
- *   the still of the real smoke, the dragon gliding through it (pure CSS), Heuser mark, the crisp SYNAXIS logo,
+ *   the still of the real smoke, the dragon gliding across it once (pure CSS), Heuser mark, the crisp SYNAXIS logo,
  *   subtitle, "Enter the portal" and Skip. Nothing waits for JavaScript: Enter works from the first paint
  *   (before this code runs, the pre-paint script fades straight into the page).
  *   It plays on every full page load of "/" (never on client-side navigation). ?intro=full|off overrides.
@@ -238,7 +238,7 @@ export function IntroOverlay() {
       {/* the live smoke: WebGL, or (no WebGL / slow device) layered CSS gradients */}
       <canvas ref={glCanvas} aria-hidden className="intro-layer" />
       <div ref={fallback} aria-hidden className="intro-smoke-css intro-layer hidden" />
-      {/* the Dragon Forge dragon: a soft shadow multiplied into the clouds, gliding corner to corner (pure CSS) */}
+      {/* the Dragon Forge dragon: a soft shadow multiplied into the clouds, gliding across once on load (pure CSS) */}
       <div aria-hidden className="intro-dragon" />
       {/* dust, orbiting bots, the canvas logo, the dive */}
       <canvas ref={canvas} aria-hidden className="intro-layer pointer-events-none" />
