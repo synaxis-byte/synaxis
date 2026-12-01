@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { computeFee } from "../src/lib/fees";
 import { normalizePkMobile, isPkPhone } from "../src/lib/phone";
-import { dragonCoverCss, pose, BOX, BOX_CY } from "../src/components/landing/dragon";
+import { dragonCoverCss, DRAGON_PATH, BOX, BOX_CY } from "../src/components/landing/dragon";
 import { realWhatsapp, siteWhatsapp, receiptWhatsapp, stripWhatsappClauses } from "../src/lib/whatsapp";
 import { ruleIssues, moduleSlots, type RegistrationData, type Rules } from "../src/lib/validation/registration";
 
@@ -199,15 +199,11 @@ test("whatsapp: empty/placeholder hides it; FAQ clauses are stripped", () => {
   assert.equal(stripWhatsappClauses("Each member's phone or WhatsApp number."), "Each member's phone or WhatsApp number.");
 });
 
-test("dragon: the tail stays inside the sprite box at every phase; the cover gets all four stills", () => {
-  for (let t = 0; t < 3; t += 0.1) {
-    for (const turn of [-1, 0, 1]) {
-      const nums = pose(t, turn).tail.match(/-?\d+(\.\d+)?/g)!.map(Number);
-      for (let i = 0; i < nums.length; i += 2) {
-        assert.ok(Math.abs(nums[i]) < BOX / 2, `x ${nums[i]} at t=${t}`);
-        assert.ok(nums[i + 1] < BOX_CY + BOX / 2, `y ${nums[i + 1]} at t=${t}`);
-      }
-    }
+test("dragon: the glide silhouette stays inside the sprite box; the cover gets all four stills", () => {
+  const nums = DRAGON_PATH.match(/-?\d+(\.\d+)?/g)!.map(Number);
+  for (let i = 0; i < nums.length; i += 2) {
+    assert.ok(Math.abs(nums[i]) < BOX / 2 - 4, `x ${nums[i]}`);
+    assert.ok(Math.abs(nums[i + 1] - BOX_CY) < BOX / 2 - 4, `y ${nums[i + 1]}`);
   }
   const css = dragonCoverCss();
   for (const v of ["--intro-dragon:", "--intro-dragon-portrait:", "--intro-dragon-still:", "--intro-dragon-still-portrait:"]) assert.ok(css.includes(v), v);
