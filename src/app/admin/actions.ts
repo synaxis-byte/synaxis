@@ -6,6 +6,8 @@ import { audit } from "@/lib/audit";
 import { sendEmail } from "@/lib/email/send";
 import { PaymentRejected, PaymentVerified, WaiversReceived } from "@/lib/email/templates";
 import { recomputeStatus, teamWaiversComplete } from "@/lib/team-status";
+import { getSettings } from "@/lib/content";
+import { siteWhatsapp } from "@/lib/whatsapp";
 
 type Result<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
 const actor = (s: StaffContext) => ({ id: s.id, email: s.email });
@@ -40,7 +42,7 @@ export async function rejectPayment(paymentId: string, reason: string, reupload:
   await admin.from("payments").update({ status, reviewed_by: staff.id, reviewed_at: new Date().toISOString(), notes: reason }).eq("id", paymentId);
   const next = await recomputeStatus(team.id);
   await audit({ actor: actor(staff), action: `payment.${status}`, entity: "payment", entityId: paymentId, teamId: team.id, before: { status: p.status, team: team.status }, after: { status, team: next }, note: reason });
-  await sendEmail({ to: team.head_email, subject: `${team.reg_code} · ${reupload ? "Please re-upload your receipt" : "Payment not verified"}`, template: reupload ? "reupload-requested" : "payment-rejected", teamId: team.id, sentBy: staff.id, react: PaymentRejected({ teamName: team.team_name, regCode: team.reg_code, reason, reupload }) });
+  await sendEmail({ to: team.head_email, subject: `${team.reg_code} · ${reupload ? "Please re-upload your receipt" : "Payment not verified"}`, template: reupload ? "reupload-requested" : "payment-rejected", teamId: team.id, sentBy: staff.id, react: PaymentRejected({ teamName: team.team_name, regCode: team.reg_code, reason, reupload, whatsapp: !!siteWhatsapp(await getSettings()) }) });
   revalidatePath("/admin", "layout");
   return { ok: true };
 }

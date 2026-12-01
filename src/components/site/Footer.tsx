@@ -3,12 +3,13 @@ import { Logo } from "@/components/brand/Logo";
 import { HeuserWordmark } from "@/components/brand/Heuser";
 import type { Settings } from "@/lib/types";
 import { venueMap } from "@/lib/maps";
+import { siteWhatsapp } from "@/lib/whatsapp";
 import { VenueMap } from "./VenueMap";
 import { LuckyCat } from "./LuckyCat";
 import { SecretsTracker } from "@/components/eggs/SecretsTracker";
 
 export function Footer({ settings }: { settings: Settings }) {
-  const wa = settings.contact_whatsapp.replace(/\D/g, "");
+  const wa = siteWhatsapp(settings);
   const venue = [settings.venue_name, settings.venue_address].filter(Boolean).join(", ");
   const map = venueMap(settings.venue_map_url, venue);
   return (
@@ -18,7 +19,7 @@ export function Footer({ settings }: { settings: Settings }) {
           <Logo mono className="h-6 w-auto" />
           {/* The footer is red in both themes, so the white wordmark is right in both. */}
           <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-2 text-sm font-semibold text-white">
-            <span>An initiative of Heuser Science Society</span>
+            <span>An initiative of Dragon Forge</span>
             <span aria-hidden>·</span>
             <HeuserWordmark title="Heuser College" className="h-[13px] w-auto" />
           </p>
@@ -35,7 +36,7 @@ export function Footer({ settings }: { settings: Settings }) {
           <h2 className="font-mono text-xs uppercase tracking-[0.18em] text-white">Contact</h2>
           <ul className="mt-3 space-y-2 text-sm">
             <li><a className="plasma-link" href={`mailto:${settings.contact_email}`}>{settings.contact_email}</a></li>
-            <li><a className="plasma-link" href={`https://wa.me/${wa}`} rel="noopener" target="_blank">WhatsApp {settings.contact_whatsapp}</a></li>
+            {wa && <li><a className="plasma-link" href={`https://wa.me/${wa.digits}`} rel="noopener" target="_blank">WhatsApp {wa.display}</a></li>}
             <li><a className="plasma-link" href={settings.instagram_url} rel="noopener" target="_blank">Instagram @heusersynaxis</a></li>
             <li className="text-white">{venue}</li>
           </ul>

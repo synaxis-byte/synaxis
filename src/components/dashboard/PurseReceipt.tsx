@@ -9,10 +9,10 @@ import { BH6Image } from "@/components/brand/BH6Image";
 
 /**
  * Honey Lemon's purse. It opens and a receipt card floats out (chem-ball colours, soft spring).
- * The card IS the drop zone and the WhatsApp option. On success the card folds back into the purse.
+ * The card IS the drop zone and (when a WhatsApp number is set) the WhatsApp option. On success the card folds back into the purse.
  * Reduced motion / no JS animation: renders the same card statically (plain fallback).
  */
-export function PurseReceipt({ waHref, hasReceipt }: { waHref: string; hasReceipt: boolean }) {
+export function PurseReceipt({ waHref, hasReceipt }: { waHref: string | null; hasReceipt: boolean }) {
   const router = useRouter();
   const { state, error, upload } = useUpload("receipt");
   const [open, setOpen] = useState(false);
@@ -82,6 +82,7 @@ export function PurseReceipt({ waHref, hasReceipt }: { waHref: string; hasReceip
           <label htmlFor="receipt-file" className="btn btn-primary flex-1 cursor-pointer" aria-disabled={state === "uploading"}>
             {state === "uploading" ? "Uploading…" : "Choose file"}
           </label>
+          {waHref && (
           <a
             href={waHref}
             target="_blank"
@@ -94,6 +95,7 @@ export function PurseReceipt({ waHref, hasReceipt }: { waHref: string; hasReceip
           >
             Send on WhatsApp
           </a>
+          )}
         </div>
         {error && <p role="alert" className="hud-error mt-3 text-sm font-semibold text-[var(--danger)]">{error}</p>}
       </div>

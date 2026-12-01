@@ -9,7 +9,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getModules, getSettings, registrationState } from "@/lib/content";
 import { formatDate } from "@/lib/dates";
 import { formatRs, type FeeBreakdown } from "@/lib/fees";
-import { waNumber } from "@/lib/phone";
+import { receiptWhatsapp } from "@/lib/whatsapp";
 import { STATUS_LABEL, type PaymentDetails, type TeamStatus } from "@/lib/types";
 import { ChargingLoader } from "@/components/ui/Battery";
 import { Empty } from "@/components/ui/Empty";
@@ -105,7 +105,8 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/dashboard
   const waText = encodeURIComponent(
     `Hello Synaxis team! Payment receipt for ${team.team_name} · ${team.reg_code} · amount ${formatRs(balance || team.total_fee)}. Receipt attached.`,
   );
-  const waHref = `https://wa.me/${waNumber(bank?.receipt_whatsapp ?? settings.contact_whatsapp)}?text=${waText}`;
+  const waTo = receiptWhatsapp(settings, bank);
+  const waHref = waTo ? `https://wa.me/${waTo}?text=${waText}` : null;
   const qrSvg = showQr
     ? await QRCode.toString(`${process.env.NEXT_PUBLIC_SITE_URL ?? ""}/admin/checkin?t=${team.checkin_token}`, {
         type: "svg",
@@ -212,7 +213,7 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/dashboard
               </ul>
             </div>
           )}
-          {team.whatsapp_shared_at && !latest && (
+          {waHref && team.whatsapp_shared_at && !latest && (
             <p className="mt-4 text-sm text-[var(--ink-muted)]">You opened WhatsApp on {formatDate(team.whatsapp_shared_at, true)}. Finance will mark it once they find your receipt.</p>
           )}
         </section>

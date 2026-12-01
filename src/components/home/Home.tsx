@@ -33,6 +33,7 @@ import { formatDateRange } from "@/lib/dates";
 import { ELIGIBILITY } from "@/lib/eligibility";
 import { BROCHURE_INTRO } from "@/lib/brochure";
 import { venueMap } from "@/lib/maps";
+import { siteWhatsapp } from "@/lib/whatsapp";
 
 /**
  * The home page content, shared by "/" (which adds the intro, see app/(site)/page.tsx) and /home-static (the
@@ -219,7 +220,7 @@ export async function Home() {
           steps={[
             ["Sign in", "With Google or a one-time email link."],
             ["Build your team", `${settings.team_min}–${settings.team_max} members, module rankings and consent. About 10 minutes.`],
-            ["Pay & upload", "Your exact total appears instantly. Upload the receipt or send it on WhatsApp."],
+            ["Pay & upload", `Your exact total appears instantly. ${siteWhatsapp(settings) ? "Upload the receipt or send it on WhatsApp." : "Upload the receipt."}`],
             ["Track it live", "Your dashboard shows payment, waivers, modules and check-in QR codes."],
           ]}
         />

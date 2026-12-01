@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { computeFee } from "../src/lib/fees";
 import { normalizePkMobile, isPkPhone } from "../src/lib/phone";
+import { realWhatsapp, siteWhatsapp, receiptWhatsapp, stripWhatsappClauses } from "../src/lib/whatsapp";
 import { ruleIssues, moduleSlots, type RegistrationData, type Rules } from "../src/lib/validation/registration";
 
 const settings = { delegation_fee_early: 4000, delegation_fee_regular: 5000, early_fee: 2500, regular_fee: 3500, early_bird_deadline: "2026-12-15T23:59:00+05:00" };
@@ -178,4 +179,21 @@ test("venue map: any Google Maps link or address becomes an embed URL", () => {
   assert.equal(venueMap("https://www.google.com/maps?q=Heuser+College", fb)!.embed, "https://www.google.com/maps?q=Heuser%20College&output=embed");
   assert.equal(venueMap("Heuser College, Karachi", fb)!.embed, "https://www.google.com/maps?q=Heuser%20College%2C%20Karachi&output=embed");
   assert.equal(venueMap("https://evil.example/x", "")?.embed, undefined);
+});
+
+test("whatsapp: empty/placeholder hides it; FAQ clauses are stripped", () => {
+  assert.equal(realWhatsapp(""), null);
+  assert.equal(realWhatsapp("+92 300 0000000"), null);
+  assert.equal(realWhatsapp("923000000000"), null);
+  assert.equal(realWhatsapp("TBC"), null);
+  assert.equal(realWhatsapp("+92 321 4567890"), "923214567890");
+  assert.equal(siteWhatsapp({ contact_whatsapp: "  " }), null);
+  assert.equal(receiptWhatsapp({ contact_whatsapp: "" }, { receipt_whatsapp: "923214567890" }), null);
+  assert.equal(receiptWhatsapp({ contact_whatsapp: "+92 321 4567890" }, { receipt_whatsapp: "923000000000" }), "923214567890");
+  assert.equal(
+    stripWhatsappClauses("Transfer the amount, then upload the receipt on the site or send it to us on WhatsApp."),
+    "Transfer the amount, then upload the receipt on the site.",
+  );
+  assert.equal(stripWhatsappClauses("Reply to this email or message us on WhatsApp if unsure."), "Reply to this email if unsure.");
+  assert.equal(stripWhatsappClauses("Each member's phone or WhatsApp number."), "Each member's phone or WhatsApp number.");
 });

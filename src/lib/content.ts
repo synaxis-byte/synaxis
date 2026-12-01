@@ -2,6 +2,7 @@ import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { createPublicClient } from "./supabase/public";
 import type { CouncilMember, Faq, Module, Settings, Sponsor } from "./types";
+import { siteWhatsapp, stripWhatsappClauses } from "./whatsapp";
 
 export const CONTENT_TAG = "content";
 
@@ -68,9 +69,14 @@ export async function getFaqs(): Promise<Faq[]> {
   "use cache";
   cacheLife("hours");
   cacheTag(CONTENT_TAG, "faqs");
-  const { data, error } = await createPublicClient().from("faqs").select("*").eq("is_published", true).order("sort");
+  const [{ data, error }, settings] = await Promise.all([
+    createPublicClient().from("faqs").select("*").eq("is_published", true).order("sort"),
+    getSettings(),
+  ]);
   if (error) throw new Error(`faqs: ${error.message}`);
-  return (data ?? []) as Faq[];
+  const faqs = (data ?? []) as Faq[];
+  // No WhatsApp number set: drop "…or send it on WhatsApp" clauses (covers the accordion and the FAQ JSON-LD).
+  return siteWhatsapp(settings) ? faqs : faqs.map((f) => ({ ...f, question: stripWhatsappClauses(f.question), answer: stripWhatsappClauses(f.answer) }));
 }
 
 export async function getCouncil(): Promise<CouncilMember[]> {

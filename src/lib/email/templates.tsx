@@ -35,6 +35,8 @@ export function RegistrationReceived(props: {
   fee: FeeBreakdown;
   bank: PaymentDetails;
   paymentDeadline: string;
+  /** Mention WhatsApp only when the site has a real WhatsApp number. */
+  whatsapp?: boolean;
 }) {
   return (
     <EmailLayout preview={`${props.regCode}: registration received. Next, payment.`} heading="Registration received">
@@ -51,7 +53,7 @@ export function RegistrationReceived(props: {
           Reference: <span style={mono}>{props.regCode}</span>
         </Text>
       </Section>
-      <Text style={{ ...p, marginTop: 16 }}>Then upload the receipt on your dashboard, or send it to us on WhatsApp.</Text>
+      <Text style={{ ...p, marginTop: 16 }}>{props.whatsapp ? "Then upload the receipt on your dashboard, or send it to us on WhatsApp." : "Then upload the receipt on your dashboard."}</Text>
       <Button href={`${SITE}/dashboard`} style={button}>Upload receipt</Button>
     </EmailLayout>
   );
@@ -81,7 +83,7 @@ export function PaymentVerified({ teamName, regCode, waiversDone }: { teamName: 
   );
 }
 
-export function PaymentRejected({ teamName, regCode, reason, reupload }: { teamName: string; regCode: string; reason: string; reupload: boolean }) {
+export function PaymentRejected({ teamName, regCode, reason, reupload, whatsapp }: { teamName: string; regCode: string; reason: string; reupload: boolean; whatsapp?: boolean }) {
   return (
     <EmailLayout preview={`${regCode}: ${reupload ? "please re-upload your receipt" : "payment could not be verified"}`} heading={reupload ? "Please re-upload your receipt" : "Payment could not be verified"}>
       <Text style={p}>We reviewed the payment for <strong>{teamName}</strong> ({regCode}).</Text>
@@ -89,7 +91,7 @@ export function PaymentRejected({ teamName, regCode, reason, reupload }: { teamN
         <Text style={{ ...p, margin: 0 }}><strong>Reason:</strong> {reason}</Text>
       </Section>
       <Text style={{ ...p, marginTop: 16 }}>
-        {reupload ? "Upload a clearer or correct receipt from your dashboard." : "Reply to this email or message us on WhatsApp if you think this is a mistake."}
+        {reupload ? "Upload a clearer or correct receipt from your dashboard." : `Reply to this email${whatsapp ? " or message us on WhatsApp" : ""} if you think this is a mistake.`}
       </Text>
       <Button href={`${SITE}/dashboard`} style={button}>Open dashboard</Button>
     </EmailLayout>

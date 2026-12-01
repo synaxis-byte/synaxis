@@ -2,6 +2,7 @@ import { TrackedLink } from "@/components/analytics/TrackedLink";
 import { formatDate, formatDateRange } from "@/lib/dates";
 import { formatRs } from "@/lib/fees";
 import type { Settings } from "@/lib/types";
+import { siteWhatsapp } from "@/lib/whatsapp";
 
 const fee = (n: number) => (n === 0 ? "Free" : formatRs(n));
 
@@ -66,7 +67,7 @@ export function RegisterLanding({ settings: s }: { settings: Settings }) {
         <ol className="mt-3 list-decimal space-y-1.5 pl-5">
           <li>Sign in, then fill in 6 short steps: eligibility, your details, members, modules, consent and review.</li>
           <li>Submit to get your registration ID (like SYN-S1-0042) and your exact total.</li>
-          <li>Pay by bank transfer and upload the receipt, or send it on WhatsApp.</li>
+          <li>Pay by bank transfer and upload the receipt{siteWhatsapp(s) ? ", or send it on WhatsApp" : ""}.</li>
           <li>Upload signed waivers. Modules are allocated once payment and waivers are verified.</li>
         </ol>
         <p className="mt-4 text-sm text-[var(--ink-muted)]">

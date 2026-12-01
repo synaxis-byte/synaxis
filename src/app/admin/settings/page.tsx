@@ -69,7 +69,7 @@ export default async function SettingsPage() {
             <F label="Venue address"><input className="field" name="venue_address" defaultValue={s.venue_address} /></F>
             <MapField defaultValue={s.venue_map_url} fallbackQuery={[s.venue_name, s.venue_address].filter(Boolean).join(", ")} />
             <F label="Contact email" hint={todo(s.contact_email) ? "Still the placeholder shown in the site footer. Replace before launch." : undefined}><input className="field" type="email" name="contact_email" defaultValue={s.contact_email} /><Todo v={s.contact_email} /></F>
-            <F label="Contact WhatsApp" hint={todo(s.contact_whatsapp) ? "Still the placeholder shown in the site footer. Replace before launch." : undefined}><input className="field" name="contact_whatsapp" defaultValue={s.contact_whatsapp} /><Todo v={s.contact_whatsapp} /></F>
+            <F label="Contact WhatsApp" hint={`Leave empty to hide all WhatsApp options on the site.${todo(s.contact_whatsapp) ? " Currently a placeholder, so WhatsApp is hidden." : ""}`}><input className="field" name="contact_whatsapp" defaultValue={s.contact_whatsapp} /><Todo v={s.contact_whatsapp} /></F>
             <F label="Instagram URL"><input className="field" name="instagram_url" defaultValue={s.instagram_url} /></F>
             <F label="Waiver template URL" hint="Default /waiver (printable). Or a PDF link."><input className="field" name="waiver_template_url" defaultValue={s.waiver_template_url} /></F>
           </div>
@@ -89,7 +89,7 @@ export default async function SettingsPage() {
             <F label="Account title"><input className="field" name="account_title" defaultValue={b.account_title} /></F>
             <F label="Account number"><input className="field" name="account_number" defaultValue={b.account_number} /></F>
             <F label="IBAN"><input className="field font-mono" name="iban" defaultValue={b.iban} /></F>
-            <F label="WhatsApp for receipts" hint="Digits with country code, e.g. 923001234567"><input className="field" name="receipt_whatsapp" defaultValue={b.receipt_whatsapp} /></F>
+            <F label="WhatsApp for receipts" hint="Digits with country code, e.g. 923001234567. Empty uses Contact WhatsApp; ignored while Contact WhatsApp is empty."><input className="field" name="receipt_whatsapp" defaultValue={b.receipt_whatsapp} /></F>
             <F label="Instructions"><input className="field" name="instructions" defaultValue={b.instructions} /></F>
           </div>
         </section>

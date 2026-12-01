@@ -10,6 +10,7 @@ import { normalizePkMobile } from "@/lib/phone";
 import { registrationBase, ruleIssues, type RegistrationData } from "@/lib/validation/registration";
 import { sendEmail } from "@/lib/email/send";
 import { RegistrationReceived } from "@/lib/email/templates";
+import { siteWhatsapp } from "@/lib/whatsapp";
 import { formatDate } from "@/lib/dates";
 import type { PaymentDetails } from "@/lib/types";
 import type { Json } from "@/lib/database.types";
@@ -159,6 +160,7 @@ export async function submitRegistration(raw: unknown, teamId?: string): Promise
         fee,
         bank: bank as PaymentDetails,
         paymentDeadline: formatDate(settings.payment_deadline, true),
+        whatsapp: !!siteWhatsapp(settings),
       }),
     });
   }
