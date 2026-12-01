@@ -7,7 +7,8 @@ import { BH6Image } from "@/components/brand/BH6Image";
  * the section's bottom edge. Healthcare Baymax (Medical) / armoured Baymax (Battle).
  * No cards, frames or boxes; if the art is missing only the glow remains.
  */
-export function HeroArt() {
+/** `preload`: fetch the art at high priority from the HTML (off under the intro, which needs the network first). */
+export function HeroArt({ preload = true }: { preload?: boolean }) {
   const fig = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -31,11 +32,11 @@ export function HeroArt() {
         <span aria-hidden data-hero-flame className="absolute bottom-[-6%] left-1/2 hidden h-[22%] w-[14%] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,#FFF3C4,#FFB347_45%,rgba(242,75,89,.6)_70%,transparent)] blur-[2px]" />
         <div className="h-full motion-safe:animate-[bob_3.4s_ease-in-out_infinite]">
           <div className="medical-only h-full">
-            <BH6Image id="baymax-healthcare" priority sizes="(max-width: 768px) 80vw, 460px" className="mx-auto h-full w-auto object-contain object-bottom" />
+            <BH6Image id="baymax-healthcare" priority={preload} sizes="(max-width: 768px) 80vw, 460px" className="mx-auto h-full w-auto object-contain object-bottom" />
           </div>
           <div className="battle-only h-full">
             {/* also eager: the theme is only known in the browser, and either Baymax can be the LCP image */}
-            <BH6Image id="baymax-armor" priority sizes="(max-width: 768px) 80vw, 460px" className="mx-auto h-full w-auto object-contain object-bottom drop-shadow-[0_0_32px_rgba(255,80,96,.5)]" />
+            <BH6Image id="baymax-armor" priority={preload} sizes="(max-width: 768px) 80vw, 460px" className="mx-auto h-full w-auto object-contain object-bottom drop-shadow-[0_0_32px_rgba(255,80,96,.5)]" />
           </div>
         </div>
         </div>

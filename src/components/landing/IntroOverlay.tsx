@@ -1,26 +1,27 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Skyline } from "@/components/decor/Skyline";
 import { HeuserMark, HeuserWordmark } from "@/components/brand/Heuser";
+import { LOGO_LETTERS, LOGO_VIEWBOX, LOGO_X } from "@/components/brand/logo-paths";
 import { bh6 } from "@/lib/bh6-assets";
-import { createIntroScene, type IntroScene, type SceneLayout, type SceneMode } from "./intro-scene";
+import { createIntroScene, type IntroScene, type SceneMode } from "./intro-scene";
 
 /**
  * Opening sequence (canvas + smoke in ./intro-scene.ts and ./smoke-gl.ts).
- * - Decided before first paint by the inline script in app/layout.tsx (html[data-intro]), which also shows
- *   the cover from the very first frame (globals.css): a still of the real smoke with "HELLO." in place, so the
- *   page never shows through and something is on screen at once. This overlay takes over on its first drawn
- *   frame with the same still underneath, and the live smoke fades in over it.
- *   It plays in full on every full page load of "/" (never on client-side navigation). ?intro=full|off overrides.
- * - Full: "HELLO." (already on the cover) where the logo will be → microbots assemble SYNAXIS and lock into the crisp logo,
- *   a smoke nebula churns behind it in a soft energy ring, a dragon's shadow glides through the clouds → Heuser mark, subtitle, "Enter the portal" →
- *   dive into the vortex → the smoke parts onto the real hero.
- * - Nothing but the Enter button starts the dive: stray keys while the page opens do nothing.
+ * - The first frame is this component's server-rendered markup, styled by the critical CSS inlined in <head>
+ *   (./intro-critical.ts) and shown only when the pre-paint script in app/layout.tsx sets html[data-intro]:
+ *   the still of the real smoke, the dragon gliding through it (pure CSS), Heuser mark, the crisp SYNAXIS logo,
+ *   subtitle, "Enter the portal" and Skip. Nothing waits for JavaScript: Enter works from the first paint
+ *   (before this code runs, the pre-paint script fades straight into the page).
+ *   It plays on every full page load of "/" (never on client-side navigation). ?intro=full|off overrides.
+ * - When this code runs, it takes over the same markup: the live smoke fades in over the still, and the logo
+ *   moves onto the canvas (microbot shimmer, the cursor breaks bots off). Only if that happens within
+ *   ASSEMBLE_WITHIN of the first paint do the microbots assemble the logo from nothing (its SVG is held back
+ *   for those 300 ms by the critical CSS); later, the formed logo the visitor already sees just carries on.
+ * - Enter: dive into the vortex → the smoke parts onto the real hero. Nothing but Enter starts the dive.
  * - Reduced motion: a still frame, then a crossfade. Skip intro is always there (and Escape); it skips only this time.
  */
-const HELLO = "HELLO.";
-
-type Stage = 0 | 1 | 2 | 3 | 4 | 5; // hello · bots (hello fades) · Heuser · subtitle · Enter ready · diving
+const ASSEMBLE_WITHIN = 300;
 
 /** Two soft red paper lanterns at the edges, out of focus (blurred, dim) and swaying slowly: depth, not decoration. */
 function Lanterns() {
@@ -49,63 +50,81 @@ function Lanterns() {
 }
 
 export function IntroOverlay() {
-  const [mode, setMode] = useState<SceneMode | "off">("off");
-  const [stage, setStage] = useState<Stage>(0);
-  const [box, setBox] = useState<SceneLayout | null>(null);
+  // "pending" until the pre-paint script's decision has been read (the server and the first client render)
+  const [mode, setMode] = useState<SceneMode | "pending" | "off">("pending");
+  const [diving, setDiving] = useState(false);
   const [drawn, setDrawn] = useState(false); // the scene has drawn its first frame
   const canvas = useRef<HTMLCanvasElement>(null);
   const glCanvas = useRef<HTMLCanvasElement>(null);
-  const dragon = useRef<HTMLCanvasElement>(null);
   const fallback = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const shell = useRef<HTMLDivElement>(null);
+  const stack = useRef<HTMLDivElement>(null);
+  const logo = useRef<SVGSVGElement>(null);
   const enterBtn = useRef<HTMLButtonElement>(null);
   const scene = useRef<IntroScene | null>(null);
   const started = useRef(false);
-  const skipQueued = useRef(false); // Skip pressed before the scene existed: applied as soon as it does
+  const assemble = useRef(false);
+  const queued = useRef<"enter" | "skip" | null>(null); // pressed before the scene existed: applied as soon as it does
 
-  useEffect(() => {
+  // Right after hydration: does the intro play (and is it early enough to assemble the logo)?
+  useLayoutEffect(() => {
     const html = document.documentElement;
     const m = html.dataset.intro;
-    if (m !== "full") return;
-    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     /* eslint-disable react-hooks/set-state-in-effect -- reads what the pre-paint script decided */
+    if (m === "leave") {
+      // Enter was pressed before this code ran: let the pre-paint script's fade finish, then go
+      const off = () => setMode("off");
+      addEventListener("synaxis:intro-done", off, { once: true });
+      return () => removeEventListener("synaxis:intro-done", off);
+    }
+    if (m !== "full") {
+      setMode("off");
+      return;
+    }
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // ms since the intro first appeared: no paint entry yet means nothing has been painted (or the tab opened in
+    // the background), so the assembly is still news; without paint timing at all, keep the formed logo
+    const paints = performance.getEntriesByType("paint");
+    const fp = (paints.find((e) => e.name === "first-contentful-paint") ?? paints.find((e) => e.name === "first-paint"))?.startTime;
+    const timed = typeof PerformanceObserver !== "undefined" && PerformanceObserver.supportedEntryTypes?.includes("paint");
+    assemble.current = !reduced && (fp !== undefined ? performance.now() - fp <= ASSEMBLE_WITHIN : !!timed);
+    if (assemble.current) html.dataset.introBots = "1"; // keeps the logo's SVG hidden: the bots build it
+    html.dataset.introLive = "1"; // from now on Enter / Skip / Escape are handled here
     setMode(reduced ? "reduced" : "full");
-    if (reduced) setStage(4);
     /* eslint-enable react-hooks/set-state-in-effect */
-    html.dataset.introLive = "1"; // tells the pre-paint safety timer the intro is running
     scrollTo({ top: 0, left: 0, behavior: "instant" }); // land on the hero (a reload may have restored the old position)
     html.style.overflow = "hidden";
   }, []);
 
-  // Take over from the cover only once the scene has drawn AND its text layer ("HELLO." etc.) is rendered:
-  // the attribute flips on the next frame, so both appear in the same paint and nothing goes missing.
+  // The canvas takes the logo over once the scene has drawn its first frame: the attribute flips on the next
+  // frame (hiding the SVG), so the logo is never missing for a frame.
   useEffect(() => {
-    if (!drawn || !box) return;
+    if (!drawn) return;
     const r = requestAnimationFrame(() => (document.documentElement.dataset.introReady = "1"));
     return () => cancelAnimationFrame(r);
-  }, [drawn, box]);
+  }, [drawn]);
 
-  // Modal focus: the dialog itself first (so a stray key does nothing), the Enter button once it is ready.
-  useEffect(() => {
-    if (mode !== "off") root.current?.focus({ preventScroll: true });
-  }, [mode]);
-  // (focus moves to the button only for keyboard users; on touch/mouse a programmatic focus would show a ring)
+  // Modal focus: keyboard users get the Enter button, everyone else the dialog itself (a stray key does nothing).
+  // Focus already inside (tabbed to before this code ran) stays where it is.
   const usedKeys = useRef(false);
   useEffect(() => {
     const k = () => (usedKeys.current = true);
     addEventListener("keydown", k, { once: true });
     return () => removeEventListener("keydown", k);
   }, []);
+  const live = mode === "full" || mode === "reduced";
   useEffect(() => {
-    if (stage === 4 && usedKeys.current) enterBtn.current?.focus({ preventScroll: true });
-  }, [stage, mode]);
+    if (!live || root.current?.contains(document.activeElement)) return;
+    (usedKeys.current ? enterBtn.current : root.current)?.focus({ preventScroll: true });
+  }, [live]);
 
   const finish = useCallback(() => {
     const html = document.documentElement;
     delete html.dataset.intro;
     delete html.dataset.introLive;
     delete html.dataset.introReady;
+    delete html.dataset.introBots;
     html.style.overflow = "";
     if ("scrollRestoration" in history) history.scrollRestoration = "auto"; // turned off by the pre-paint script
     dispatchEvent(new Event("synaxis:intro-done")); // deferred work (analytics, effects) waits for this (whenIdle)
@@ -121,56 +140,67 @@ export function IntroOverlay() {
   }, []);
 
   const enter = useCallback(() => {
-    if (started.current || !scene.current) return;
+    if (started.current) return;
+    if (!scene.current) {
+      queued.current ??= "enter";
+      return;
+    }
     started.current = true;
     scene.current.hover(false);
-    setStage(5);
+    setDiving(true);
     scene.current.activate();
   }, []);
 
   const skip = useCallback(() => {
     started.current = true;
-    setStage(5);
+    setDiving(true);
     if (scene.current) scene.current.skip();
-    else skipQueued.current = true;
+    else queued.current = "skip";
   }, []);
 
   useEffect(() => {
-    if (mode === "off") return;
+    if (mode !== "full" && mode !== "reduced") return;
     const html = document.documentElement;
-    const s = createIntroScene({
-      canvas: canvas.current!,
-      glCanvas: glCanvas.current!,
-      dragon: dragon.current!,
-      fallback: fallback.current!,
-      root: root.current!,
-      shell: shell.current!,
-      mode,
-      // the cover has been on screen since first paint: the scene picks up from there instead of starting over
-      startAt: performance.now() - ((performance.getEntriesByName("first-paint")[0]?.startTime as number | undefined) ?? 0),
-      forceCss: new URLSearchParams(location.search).get("smoke") === "css", // testing aid: the no-WebGL path
-      baymaxSrc: `/_next/image?url=${encodeURIComponent(bh6("hiro-baymax-flying").src)}&w=640&q=75`,
-      ev: {
-        stage: (n) => setStage((cur) => (cur >= 5 ? cur : n)),
-        layout: setBox,
-        // the cover (pre-paint) stays visible until the scene has drawn its first frame; then the intro takes over
-        ready: () => setDrawn(true),
-        open: (x, y) => {
-          scrollTo({ top: 0, left: 0, behavior: "instant" }); // still covered: the page is revealed at the hero
-          // Baymax lands in the hero from the portal's centre (globals.css: hero-fly)
-          document.querySelectorAll<HTMLElement>("[data-hero-fly]").forEach((el) => {
-            const r = el.getBoundingClientRect();
-            el.style.setProperty("--fly-x", `${(x - (r.left + r.width / 2)).toFixed(0)}px`);
-            el.style.setProperty("--fly-y", `${(y - (r.top + r.height / 2)).toFixed(0)}px`);
-          });
-          html.dataset.heroEnter = "1";
-          html.dataset.intro = "open"; // drops the pre-paint cover: the smoke now reveals the real page
+    let s: IntroScene;
+    try {
+      s = createIntroScene({
+        canvas: canvas.current!,
+        glCanvas: glCanvas.current!,
+        fallback: fallback.current!,
+        root: root.current!,
+        shell: shell.current!,
+        stack: stack.current!,
+        logo: logo.current!,
+        mode,
+        assemble: assemble.current,
+        forceCss: new URLSearchParams(location.search).get("smoke") === "css", // testing aid: the no-WebGL path
+        baymaxSrc: `/_next/image?url=${encodeURIComponent(bh6("hiro-baymax-flying").src)}&w=640&q=75`,
+        ev: {
+          // the server-rendered logo stays until the scene has drawn its first frame; then the canvas carries it
+          ready: () => setDrawn(true),
+          open: (x, y) => {
+            scrollTo({ top: 0, left: 0, behavior: "instant" }); // still covered: the page is revealed at the hero
+            // Baymax lands in the hero from the portal's centre (globals.css: hero-fly)
+            document.querySelectorAll<HTMLElement>("[data-hero-fly]").forEach((el) => {
+              const r = el.getBoundingClientRect();
+              el.style.setProperty("--fly-x", `${(x - (r.left + r.width / 2)).toFixed(0)}px`);
+              el.style.setProperty("--fly-y", `${(y - (r.top + r.height / 2)).toFixed(0)}px`);
+            });
+            html.dataset.heroEnter = "1";
+            html.dataset.intro = "open"; // drops the cover behind: the smoke now reveals the real page
+          },
+          done: finish,
         },
-        done: finish,
-      },
-    });
+      });
+    } catch {
+      // the scene could not start: the server-rendered intro stays, and Enter falls back to the plain fade
+      delete html.dataset.introLive;
+      delete html.dataset.introBots;
+      return;
+    }
     scene.current = s;
-    if (skipQueued.current) s.skip();
+    if (queued.current === "skip") s.skip();
+    else if (queued.current === "enter") enter();
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && skip();
     addEventListener("keydown", onKey);
     return () => {
@@ -178,12 +208,10 @@ export function IntroOverlay() {
       scene.current = null;
       removeEventListener("keydown", onKey);
     };
-  }, [mode, finish, skip]);
+  }, [mode, finish, skip, enter]);
 
   if (mode === "off") return null;
-  const ui = stage < 5;
   const glow = (on: boolean) => scene.current?.hover(on && !started.current);
-  const show = (on: boolean, slow = "duration-700") => (on && ui ? `opacity-100 ${slow}` : "opacity-0 duration-150");
 
   return (
     <div
@@ -192,80 +220,62 @@ export function IntroOverlay() {
       aria-modal="true"
       aria-label="Synaxis intro"
       tabIndex={-1}
-      className="intro-root fixed inset-0 z-[201] select-none outline-none"
+      // shown only by the critical CSS when the intro plays (html[data-intro]); never unstyled
+      style={{ display: "none" }}
+      className="intro-root"
+      data-diving={diving ? "" : undefined}
       onPointerMove={(e) => e.pointerType === "mouse" && scene.current?.pointer({ x: e.clientX, y: e.clientY })}
       onPointerLeave={() => scene.current?.pointer(null)}
       onPointerDown={(e) => {
         if (e.pointerType !== "mouse" && !(e.target as HTMLElement).closest("button")) scene.current?.tap(e.clientX, e.clientY);
       }}
     >
-      {/* the night sky: deep navy, a few out-of-focus lanterns, the skyline silhouette */}
-      <div ref={shell} className="intro-still absolute inset-0 overflow-hidden">
+      {/* the night sky: the still of the smoke (until the live smoke covers it), lanterns, the skyline */}
+      <div ref={shell} className="intro-still intro-layer">
         <Lanterns />
         <Skyline variant="night" eager className="absolute inset-x-0 bottom-0 h-[min(32vh,max(130px,16vw))] w-full opacity-80" />
       </div>
-      {/* the smoke: WebGL, or (no WebGL / slow device) layered CSS gradients */}
-      <canvas ref={glCanvas} aria-hidden className="absolute inset-0" />
-      <div ref={fallback} aria-hidden className="intro-smoke-css absolute inset-0 hidden" />
-      {/* the Dragon Forge dragon: a soft shadow multiplied into the clouds, under the dust and the logo (./dragon.ts) */}
-      <canvas ref={dragon} aria-hidden className="pointer-events-none absolute left-0 top-0 opacity-0 mix-blend-multiply will-change-[transform,opacity]" />
-      <canvas ref={canvas} aria-hidden className="pointer-events-none absolute inset-0" />
+      {/* the live smoke: WebGL, or (no WebGL / slow device) layered CSS gradients */}
+      <canvas ref={glCanvas} aria-hidden className="intro-layer" />
+      <div ref={fallback} aria-hidden className="intro-smoke-css intro-layer hidden" />
+      {/* the Dragon Forge dragon: a soft shadow multiplied into the clouds, gliding corner to corner (pure CSS) */}
+      <div aria-hidden className="intro-dragon" />
+      {/* dust, orbiting bots, the canvas logo, the dive */}
+      <canvas ref={canvas} aria-hidden className="intro-layer pointer-events-none" />
       {/* film grain over everything */}
       <div aria-hidden className="intro-grain pointer-events-none absolute -inset-[50%]" />
 
-      {box && (
-        <>
-          {/* "HELLO." (shown by the cover from first paint, same place/font) fades as the bots arrive */}
-          <p
-            aria-live="polite"
-            className={`pointer-events-none absolute inset-x-0 -translate-y-1/2 text-center font-mono text-3xl leading-none font-bold tracking-[0.32em] text-white [text-shadow:0_0_18px_rgba(192,75,217,.8)] transition-opacity sm:text-5xl sm:leading-none ${stage === 0 && ui ? "opacity-100 duration-200" : "opacity-0 duration-500"}`}
-            style={{ top: box.logoCy }}
-          >
-            <span className="relative inline-block">
-              {HELLO}
-              <span aria-hidden className="absolute left-full top-1/2 ml-1 h-[.9em] w-[.5em] -translate-y-1/2 bg-[#C04BD9] motion-safe:animate-[blink_1s_steps(2)_infinite]" />
-            </span>
-          </p>
-          {/* Heuser mark + the traced HEUSER COLLEGE wordmark (one line; shrinks rather than wraps on narrow phones) */}
-          <div className={`pointer-events-none absolute left-1/2 flex h-8 max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 whitespace-nowrap text-white transition-opacity sm:h-10 ${show(stage >= 2)}`} style={{ top: box.heuserTop }}>
-            <HeuserMark className="h-8 w-auto shrink-0 sm:h-10" />
-            <HeuserWordmark title="Heuser College" className="h-3 w-auto min-w-0 max-w-full sm:h-3.5" />
-          </div>
-          {/* one subtitle line */}
-          <p
-            className={`pointer-events-none absolute inset-x-0 flex h-4 items-center justify-center px-4 text-center font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[#E9E4F5] [text-shadow:0_1px_10px_rgba(5,5,20,.9)] transition-opacity sm:h-6 sm:text-sm sm:tracking-[0.3em] ${show(stage >= 3)}`}
-            style={{ top: box.subTop }}
-          >
-            Season 1 · 15–17 Jan 2027 · Karachi
-          </p>
-          {/* Enter the portal */}
-          <div className={`absolute left-1/2 -translate-x-1/2 -translate-y-1/2 transition-[opacity,transform] duration-500 ${stage === 4 && ui ? "opacity-100" : "pointer-events-none translate-y-1 opacity-0"}`} style={{ top: box.btnCy }}>
-            <button
-              ref={enterBtn}
-              type="button"
-              onClick={enter}
-              onPointerEnter={() => glow(true)}
-              onPointerLeave={() => glow(false)}
-              onFocus={(e) => glow(e.currentTarget.matches(":focus-visible"))}
-              onBlur={() => glow(false)}
-              tabIndex={stage === 4 ? 0 : -1}
-              aria-hidden={stage !== 4}
-              className="intro-enter inline-flex h-12 items-center whitespace-nowrap rounded-full bg-[#DC2A35] px-6 font-mono text-[13px] font-bold uppercase tracking-[0.16em] sm:text-sm sm:tracking-[0.22em] text-white transition-[transform,background-color,box-shadow] duration-300 ease-[cubic-bezier(.22,1,.36,1)] hover:-translate-y-1 hover:bg-[#E8323E] active:translate-y-0 focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-white sm:h-14 sm:px-9"
-            >
-              Enter the portal
-            </button>
-          </div>
-        </>
-      )}
+      <div ref={stack} className="intro-stack">
+        {/* Heuser mark + the traced HEUSER COLLEGE wordmark (one line; shrinks rather than wraps on narrow phones) */}
+        <div className="intro-heuser">
+          <HeuserMark className="intro-heuser-mark" />
+          <HeuserWordmark title="Heuser College" className="intro-heuser-word" />
+        </div>
+        {/* the crisp logo; the scene draws the same paths in the same place and takes over from it */}
+        <svg ref={logo} viewBox={LOGO_VIEWBOX} className="intro-logo" role="img" aria-label="Synaxis">
+          <path d={LOGO_LETTERS} fill="#fff" fillRule="evenodd" />
+          <path d={LOGO_X} fill="#DC2A35" fillRule="evenodd" />
+        </svg>
+        <p className="intro-sub">Season 1 · 15–17 Jan 2027 · Karachi</p>
+        <button
+          ref={enterBtn}
+          type="button"
+          data-intro-enter
+          onClick={enter}
+          onPointerEnter={() => glow(true)}
+          onPointerLeave={() => glow(false)}
+          onFocus={(e) => glow(e.currentTarget.matches(":focus-visible"))}
+          onBlur={() => glow(false)}
+          className="intro-enter"
+        >
+          Enter the portal
+        </button>
+      </div>
 
-      <button
-        type="button"
-        onClick={skip}
-        className={`absolute right-4 top-[max(1rem,env(safe-area-inset-top))] rounded-full border border-white/25 bg-[#090a1c]/40 px-4 py-2 font-mono text-xs uppercase tracking-widest text-white/80 backdrop-blur-sm transition-opacity hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${ui ? "" : "pointer-events-none opacity-0"}`}
-      >
+      <button type="button" data-intro-skip onClick={skip} className="intro-skip">
         Skip intro
       </button>
-      <style>{`@keyframes blink{50%{opacity:0}}@keyframes lantern-sway{0%,100%{transform:rotate(-1.8deg)}50%{transform:rotate(1.8deg)}}`}</style>
+      <style>{`@keyframes lantern-sway{0%,100%{transform:rotate(-1.8deg)}50%{transform:rotate(1.8deg)}}`}</style>
     </div>
   );
 }

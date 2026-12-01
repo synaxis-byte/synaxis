@@ -3,7 +3,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { computeFee } from "../src/lib/fees";
 import { normalizePkMobile, isPkPhone } from "../src/lib/phone";
-import { dragonCoverCss, DRAGON_PATH, BOX, BOX_CY } from "../src/components/landing/dragon";
+import { DRAGON_PATH, BOX, BOX_CY } from "../src/components/landing/dragon";
+import { introCriticalCss } from "../src/components/landing/intro-critical";
 import { realWhatsapp, siteWhatsapp, receiptWhatsapp, stripWhatsappClauses } from "../src/lib/whatsapp";
 import { ruleIssues, moduleSlots, type RegistrationData, type Rules } from "../src/lib/validation/registration";
 
@@ -199,13 +200,14 @@ test("whatsapp: empty/placeholder hides it; FAQ clauses are stripped", () => {
   assert.equal(stripWhatsappClauses("Each member's phone or WhatsApp number."), "Each member's phone or WhatsApp number.");
 });
 
-test("dragon: the glide silhouette stays inside the sprite box; the cover gets all four stills", () => {
+test("dragon: the glide silhouette stays inside its box; the critical CSS carries the intro and the dragon", () => {
   const nums = DRAGON_PATH.match(/-?\d+(\.\d+)?/g)!.map(Number);
   for (let i = 0; i < nums.length; i += 2) {
     assert.ok(Math.abs(nums[i]) < BOX / 2 - 4, `x ${nums[i]}`);
     assert.ok(Math.abs(nums[i + 1] - BOX_CY) < BOX / 2 - 4, `y ${nums[i + 1]}`);
   }
-  const css = dragonCoverCss();
-  for (const v of ["--intro-dragon:", "--intro-dragon-portrait:", "--intro-dragon-still:", "--intro-dragon-still-portrait:"]) assert.ok(css.includes(v), v);
-  assert.ok(!/url\("data:[^"]*"[^)]/.test(css), "no stray quotes inside the data URIs");
+  const css = introCriticalCss();
+  for (const sel of [".intro-dragon{", "@keyframes intro-dragon{", ".intro-enter{", "html[data-intro] .intro-root{display:block!important}"]) assert.ok(css.includes(sel), sel);
+  assert.ok(!/url\("data:[^"]*"[^)]/.test(css), "no stray quotes inside the data URI");
+  assert.equal((css.match(/{/g) ?? []).length, (css.match(/}/g) ?? []).length, "balanced braces");
 });

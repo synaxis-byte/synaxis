@@ -138,9 +138,6 @@ html::-webkit-scrollbar-track { background: var(--sb-track); }
   html { scrollbar-width: thin; scrollbar-color: var(--sb-thumb) var(--sb-track); }
   body { scrollbar-color: var(--sb-thumb) transparent; } /* inner scroll areas: no track band */
 }
-/* Intro: scrolling is locked (overflow: hidden) so there's no scrollbar; the reserved gutter is painted the
-   intro's backdrop colour so it reads as part of the cover. */
-html[data-intro] { background: #090a1c; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
 }
@@ -408,110 +405,14 @@ html[data-vt="suit"]::view-transition-new(root) {
 [data-theme="battle"] .battle-only { display: block; }
 [data-theme="battle"] .medical-only { display: none; }
 
-/* Intro: an opaque cover from the very first paint (set by the pre-paint script in app/layout.tsx), drawn on
-   <body> so it does not depend on when the page streams. It matches the intro's backdrop (navy + night skyline).
-   IntroOverlay sets data-intro="open" when the portal opens onto the real page, which drops the cover. */
-html[data-intro], html[data-intro] body { overflow: hidden; overscroll-behavior: none; }
-/* The intro stays invisible (the cover shows) until its scene has drawn a first frame (IntroOverlay → introReady). */
-html:not([data-intro-ready]) .intro-root { opacity: 0; }
+/* Intro: the cover, the logo stack, Enter/Skip and the dragon are critical CSS, inlined in <head>
+   (components/landing/intro-critical.ts). Here only what matters once the intro's JavaScript runs. */
 @media (prefers-reduced-motion: no-preference) { .intro-lanterns { animation: intro-fade-in .8s ease-out both; } }
 @keyframes intro-fade-in { from { opacity: 0; } }
 /* React's <ViewTransition> (site layout) fires when the streamed page arrives; its snapshots paint in the top
    layer above any z-index, so the page would flash through the cover (dotted, from the microbot dissolve).
    While the intro is up, page content is captured with the root, which includes the cover and the intro. */
 html[data-intro] #main > * { view-transition-name: none !important; }
-html[data-intro]:not([data-intro="open"]) body::before,
-html[data-intro]:not([data-intro="open"]) body::after,
-html[data-intro]:not([data-intro="open"])::before,
-html[data-intro]:not([data-intro="open"])::after { position: fixed; z-index: 200; pointer-events: none; }
-/* The first paint already looks like the intro: a still of the real smoke (captured from smoke-gl.ts, see
-   scripts/intro-still/) with the vortex centre at 50% / 46%, exactly where the live scene puts it. */
-.intro-still, html[data-intro]:not([data-intro="open"]) body::before {
-  background-color: #090a1c;
-  background-image: url("/intro/smoke-landscape.webp");
-  background-image: image-set(url("/intro/smoke-landscape.avif") type("image/avif"), url("/intro/smoke-landscape.webp") type("image/webp"));
-  background-position: 50% 46%;
-  background-size: cover;
-  background-repeat: no-repeat;
-}
-@media (max-aspect-ratio: 1/1) {
-  .intro-still, html[data-intro]:not([data-intro="open"]) body::before {
-    background-image: url("/intro/smoke-portrait.webp");
-    background-image: image-set(url("/intro/smoke-portrait.avif") type("image/avif"), url("/intro/smoke-portrait.webp") type("image/webp"));
-  }
-}
-html[data-intro]:not([data-intro="open"]) body::before { content: ""; inset: 0; }
-/* The Dragon Forge dragon's shadow on its diagonal glide (layout.tsx injects the --intro-dragon* images,
-   generated from components/landing/dragon.ts): where the live one picks up its first pass, just over a third of the way
-   (REST_U) along the line from beyond the bottom-left corner (FROM: −0.42, 1.42 boxes) to beyond the top-right,
-   multiplied into the clouds like the live one. Box = wingspan 65% (phones 78%) of the width × 300/218.
-   Reduced motion: the smaller, fainter corner still the live intro keeps (STILL in dragon.ts). */
-html[data-intro]:not([data-intro="open"]) body::before {
-  --dragon-img: var(--intro-dragon, none);
-  --dragon-s: 89.45vw;
-  --dragon-h: 100vh;
-  --dragon-x: calc(-0.42 * var(--dragon-s) + 0.36 * (100vw + 0.84 * var(--dragon-s)));
-  --dragon-y: calc(var(--dragon-h) + 0.42 * var(--dragon-s) - 0.36 * (var(--dragon-h) + 0.84 * var(--dragon-s)));
-  background-image: var(--dragon-img), url("/intro/smoke-landscape.webp");
-  background-image: var(--dragon-img), image-set(url("/intro/smoke-landscape.avif") type("image/avif"), url("/intro/smoke-landscape.webp") type("image/webp"));
-  background-size: var(--dragon-s) var(--dragon-s), cover;
-  background-blend-mode: multiply, normal;
-  background-position: calc(var(--dragon-x) - var(--dragon-s) / 2) calc(var(--dragon-y) - var(--dragon-s) / 2), 50% 46%;
-}
-@supports (height: 1dvh) { html[data-intro]:not([data-intro="open"]) body::before { --dragon-h: 100dvh; } }
-@media (max-width: 639.98px) { html[data-intro]:not([data-intro="open"]) body::before { --dragon-s: 107.34vw; } }
-@media (max-aspect-ratio: 1/1) {
-  html[data-intro]:not([data-intro="open"]) body::before {
-    --dragon-img: var(--intro-dragon-portrait, none);
-    background-image: var(--dragon-img), url("/intro/smoke-portrait.webp");
-    background-image: var(--dragon-img), image-set(url("/intro/smoke-portrait.avif") type("image/avif"), url("/intro/smoke-portrait.webp") type("image/webp"));
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  html[data-intro]:not([data-intro="open"]) body::before { --dragon-img: var(--intro-dragon-still, none); --dragon-s: 55.46vw; --dragon-x: 11vw; --dragon-y: 70vh; }
-  @supports (height: 1dvh) { html[data-intro]:not([data-intro="open"]) body::before { --dragon-y: 70dvh; } }
-}
-@media (prefers-reduced-motion: reduce) and (max-width: 639.98px) {
-  html[data-intro]:not([data-intro="open"]) body::before { --dragon-s: 66.55vw; }
-}
-@media (prefers-reduced-motion: reduce) and (max-aspect-ratio: 1/1) {
-  html[data-intro]:not([data-intro="open"]) body::before { --dragon-img: var(--intro-dragon-still-portrait, none); }
-}
-
-html[data-intro]:not([data-intro="open"]) body::after {
-  content: ""; inset: auto 0 0 0; height: min(36vh, max(150px, 18.75vw));
-  background: url("/decor/skyline-night.svg") 50% 100% / cover no-repeat;
-}
-/* "HELLO." + cursor, in the place, font and size the intro uses (IntroOverlay; layout() in intro-scene.ts):
-   the line's centre is the logo's centre, which works out to the 46% vortex line minus 40px (32px on phones),
-   snapped to the same 8px grid. */
-html[data-intro]:not([data-intro="open"]) {
-  --hello-size: 1.875rem;
-  --hello-lw: min(66vw, 70vh, 600px);
-  --hello-lw: round(nearest, min(66vw, 70dvh, 600px), 8px);
-  --hello-top: calc(46vh - 32px);
-  --hello-top: calc(round(nearest, round(nearest, 46dvh, 8px) - (160px + var(--hello-lw) * 0.14157) / 2, 8px) + 48px + var(--hello-lw) * 0.07079);
-}
-@media (min-width: 640px) {
-  html[data-intro]:not([data-intro="open"]) {
-    --hello-size: 3rem;
-    --hello-top: calc(46vh - 40px);
-    --hello-top: calc(round(nearest, round(nearest, 46dvh, 8px) - (208px + var(--hello-lw) * 0.14157) / 2, 8px) + 64px + var(--hello-lw) * 0.07079);
-  }
-}
-html[data-intro]:not([data-intro="open"])::after {
-  content: "HELLO."; left: 50%; top: var(--hello-top); transform: translate(-50%, -50%); white-space: nowrap;
-  font: 700 var(--hello-size) / 1 var(--font-mono); letter-spacing: .32em; color: #fff; text-shadow: 0 0 18px rgba(192,75,217,.8);
-}
-html[data-intro]:not([data-intro="open"])::before {
-  content: ""; font-size: var(--hello-size); left: calc(50% + 2.76em + .25rem); top: var(--hello-top); width: .5em; height: .9em;
-  transform: translateY(-50%); background: #C04BD9;
-  z-index: 201; /* html::before comes before <body> in paint order: lift it over the cover */
-}
-@media (prefers-reduced-motion: no-preference) {
-  html[data-intro]:not([data-intro="open"])::before { animation: intro-blink 1s steps(2) infinite; }
-}
-@keyframes intro-blink { 50% { opacity: 0; } }
 /* Intro smoke without WebGL (or on a slow device): full-screen layered gradients with a vortex at the centre
    (--cx/--cy), fading into the night sky. The scene turns the layers with --spin and scales the whole thing
    for the dive; nothing here is blurred per frame. */
@@ -540,11 +441,6 @@ html[data-intro]:not([data-intro="open"])::before {
 }
 @keyframes intro-grain { 0% { transform: translate(0, 0); } 25% { transform: translate(-3%, 2%); } 50% { transform: translate(2%, -3%); } 75% { transform: translate(-2%, -1%); } }
 @media (prefers-reduced-motion: no-preference) { .intro-grain { animation: intro-grain .5s steps(1) infinite; } }
-/* "Enter the portal": a soft glow and a slow pulse (the glow lifts with the button on hover) */
-.intro-enter { box-shadow: 0 6px 0 #7d0f18, 0 0 24px rgba(220,42,53,.45), 0 0 48px rgba(192,75,217,.25); }
-.intro-enter:hover { box-shadow: 0 10px 0 #7d0f18, 0 0 32px rgba(232,50,62,.6), 0 0 72px rgba(192,75,217,.4); }
-@keyframes intro-pulse { 0%, 100% { box-shadow: 0 6px 0 #7d0f18, 0 0 24px rgba(220,42,53,.45), 0 0 48px rgba(192,75,217,.25); } 50% { box-shadow: 0 6px 0 #7d0f18, 0 0 36px rgba(220,42,53,.65), 0 0 80px rgba(192,75,217,.4); } }
-@media (prefers-reduced-motion: no-preference) { .intro-enter:not(:hover) { animation: intro-pulse 2.6s cubic-bezier(.45,0,.55,1) infinite; } }
 
 /* Hero settles in after the intro wipe (only then; normal page loads don't animate). */
 @keyframes hero-in { from { transform: translateY(12px); } to { transform: none; } } /* settles in; never hidden */

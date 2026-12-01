@@ -40,7 +40,8 @@ import { siteWhatsapp } from "@/lib/whatsapp";
  * version crawlers and audit tools get from the proxy). The intro is not imported here, so the bot version
  * never ships its code.
  */
-export async function Home() {
+/** `intro`: "/" with the intro on top, so the hero art is not preloaded (the intro needs the network first). */
+export async function Home({ intro = false }: { intro?: boolean }) {
   const [settings, modules, faqs] = await Promise.all([getSettings(), getModules(), getFaqs()]);
   const compulsory = modules.filter((m) => m.is_compulsory);
   const map = venueMap(settings.venue_map_url, [settings.venue_name, settings.venue_address].filter(Boolean).join(", "));
@@ -96,7 +97,7 @@ export async function Home() {
               <Countdown onRed to={`${settings.event_start}T09:00:00+05:00`} />
             </div>
           </div>
-          <div data-hero-item style={{ "--i": 2 } as React.CSSProperties}><HeroArt /></div>
+          <div data-hero-item style={{ "--i": 2 } as React.CSSProperties}><HeroArt preload={!intro} /></div>
         </div>
         <Ticker
           items={[

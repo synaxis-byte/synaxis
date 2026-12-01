@@ -5,14 +5,14 @@ import { DeferredEffects } from "@/components/effects/DeferredEffects";
 import { Analytics } from "@/components/analytics/Analytics";
 import "./globals.css";
 import { DEFAULT_DESCRIPTION, DEFAULT_TITLE, SITE_NAME, SITE_URL } from "@/lib/seo";
-import { dragonCoverCss } from "@/components/landing/dragon";
+import { introCriticalCss } from "@/components/landing/intro-critical";
 
 // Display: wide, heavy, geometric with soft outer radii — closest match to the logo lettering.
 const unbounded = Unbounded({ variable: "--font-unbounded", subsets: ["latin"], display: "swap" });
 // Body: highly legible on phones, gently rounded terminals.
 const jakarta = Plus_Jakarta_Sans({ variable: "--font-jakarta", subsets: ["latin"], display: "swap" });
 // Mono/HUD: counters, registration IDs, Battle Mode labels.
-// preloaded: the intro's "HELLO." and the hero's mono labels use it from the first paint
+// preloaded: the intro's subtitle and buttons and the hero's mono labels use it from the first paint
 const jetbrains = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["latin"], display: "swap" });
 
 export const metadata: Metadata = {
@@ -49,7 +49,8 @@ export const viewport: Viewport = {
 };
 
 /**
- * Runs before first paint and decides the intro on "/" (html[data-intro], which also shows the opaque cover):
+ * Runs before first paint and decides the intro on "/" (html[data-intro], which shows the intro's server-rendered
+ * markup and the cover behind it; their CSS is inlined above this, see intro-critical.ts):
  * - ?intro=full|off: testing override; works for any visitor (also automation).
  * - crawlers / audit tools / link previews: none. The proxy (src/proxy.ts) decides this on the server: it serves
  *   them /home-static (no intro component) and sets a short cookie that keeps this snippet inert. The UA test
@@ -57,7 +58,9 @@ export const viewport: Viewport = {
  * - everyone else: the full intro on every full page load of "/" (first visit, return visit, reload).
  *   Reduced motion gets the static version (IntroOverlay). Nothing is stored between visits.
  * When it plays:
- * - the cover's smoke still (globals.css) is preloaded at high priority, so the first paint already shows it;
+ * - the first paint is already the whole intro (smoke still, dragon, logo, Enter); nothing waits for JavaScript.
+ *   Enter / Skip / Escape pressed before the intro's code has started (html[data-intro-live]) fade straight
+ *   into the page here; once it runs, IntroOverlay handles them (the dive);
  * - scroll restoration is turned off and the page is scrolled to the top (again on load, since a reload can
  *   still restore it; IntroOverlay also does it before the page is revealed), so the visitor lands on the hero;
  * - no view transitions while it is up: React's <ViewTransition> (site layout) starts one when the streamed page
@@ -65,7 +68,6 @@ export const viewport: Viewport = {
  *   The wrapper runs React's DOM update straight away and returns an already-settled transition (a skipped
  *   real one would be reported by React as an error).
  * Client-side navigation to "/" never runs this, so it never plays an intro.
- * If the intro code has not started within 8 s (very slow network), the cover is dropped.
  */
 const introScript = `(function(){try{
 if(location.pathname!=="/")return;
@@ -73,18 +75,19 @@ var h=document.documentElement,q=new URLSearchParams(location.search).get("intro
 if(q==="off")return;
 if(q!=="full"&&(/(?:^|; )synaxis-intro=off/.test(document.cookie)||/bot|crawl|spider|slurp|lighthouse|headless|preview|facebookexternalhit|whatsapp|telegram|discord|embedly|bing|google/i.test(navigator.userAgent)||navigator.webdriver))return;
 h.dataset.intro="full";
-var portrait=innerHeight>=innerWidth,l=document.createElement("link");l.rel="preload";l.as="image";l.type="image/avif";l.setAttribute("fetchpriority","high");l.href="/intro/smoke-"+(portrait?"portrait":"landscape")+".avif";document.head.appendChild(l);var k=document.createElement("link");k.rel="preload";k.as="image";k.href="/decor/skyline-night.svg";document.head.appendChild(k);
 if("scrollRestoration" in history)history.scrollRestoration="manual";
 var top=function(){if(h.dataset.intro)scrollTo({top:0,left:0,behavior:"instant"})};top();addEventListener("load",top);
 var svt=document.startViewTransition;
 if(svt)document.startViewTransition=function(o){if(!h.dataset.intro)return svt.apply(document,arguments);var cb=typeof o==="function"?o:o&&o.update,done=Promise.resolve().then(function(){return cb&&cb()}),ok=done.then(function(){},function(){});return{updateCallbackDone:done,ready:ok,finished:ok,skipTransition:function(){},types:new Set()}};
-setTimeout(function(){if(h.dataset.intro&&!h.dataset.introLive){delete h.dataset.intro;if("scrollRestoration" in history)history.scrollRestoration="auto";dispatchEvent(new Event("synaxis:intro-done"))}},8000);
+var leave=function(){if(h.dataset.intro!=="full"||h.dataset.introLive)return;h.dataset.intro="leave";top();setTimeout(function(){delete h.dataset.intro;if("scrollRestoration" in history)history.scrollRestoration="auto";dispatchEvent(new Event("synaxis:intro-done"))},620)};
+addEventListener("click",function(e){var t=e.target;if(t&&t.closest&&t.closest("[data-intro-enter],[data-intro-skip]"))leave()},true);
+addEventListener("keydown",function(e){if(e.key==="Escape")leave()},true);
 }catch(e){}})()`;
 
 /** Runs before first paint: stored choice, else system preference. */
 const themeScript = `(function(){try{var t=localStorage.getItem("synaxis-theme");if(t!=="medical"&&t!=="battle"){t=matchMedia("(prefers-color-scheme: dark)").matches?"battle":"medical"}document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme="medical"}})()`;
 
-const dragonCover = dragonCoverCss();
+const introCss = introCriticalCss();
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
@@ -96,10 +99,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${unbounded.variable} ${jakarta.variable} ${jetbrains.variable} h-full antialiased`}
     >
       <head>
+        {/* the intro's critical CSS: the whole first frame of the intro, styled before any stylesheet arrives */}
+        <style dangerouslySetInnerHTML={{ __html: introCss }} />
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <script dangerouslySetInnerHTML={{ __html: introScript }} />
-        {/* the intro cover's resting dragon shadow (globals.css), generated from the same paths as the live one */}
-        <style dangerouslySetInnerHTML={{ __html: dragonCover }} />
       </head>
       <body className="min-h-full flex flex-col">
         <a

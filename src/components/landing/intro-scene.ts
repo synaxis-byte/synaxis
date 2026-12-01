@@ -1,28 +1,24 @@
 import { LOGO_LETTERS, LOGO_X } from "@/components/brand/logo-paths";
 import { drawMicrobot, loadMicrobotSprite } from "@/components/effects/microbot-sprite";
 import { createSmoke, type Smoke } from "./smoke-gl";
-import { createDragonSprite } from "./dragon";
 
 /**
- * The intro: "HELLO." → microbots assemble SYNAXIS and lock into the crisp logo, a full-screen smoke
+ * The intro, taking over the server-rendered first frame (IntroOverlay): the crisp logo moves onto this canvas
+ * (or, when the scene starts early enough, microbots assemble SYNAXIS and lock into it), a full-screen smoke
  * nebula (violet core, red-crimson outer clouds) churns behind it inside a red energy ring → (Enter) → the logo bursts into microbots that are
  * sucked into the vortex, the camera pushes in with speed streaks, Baymax (with Hiro on his back) flies out
  * of the vortex and past the camera, and the smoke parts onto the real hero. One continuous sequence.
  *
  * Layers (back to front): shell (night sky, lanterns, skyline) · smoke (WebGL ./smoke-gl.ts, or the CSS
- * fallback) · the dragon's shadow (./dragon.ts, multiplied into the clouds) · this 2D canvas (dust, orbiting bots, logo, streaks, Baymax) · DOM text and the Enter button.
+ * fallback) · the dragon's shadow (pure CSS, intro-critical.ts) · this 2D canvas (dust, orbiting bots, logo, streaks, Baymax) · DOM text and the Enter button.
  * - The mouse breaks bots off the formed logo near the cursor (a soft hole opens in the solid logo); they
  *   spring back. A tap sends a ripple through it.
  * - Reduced motion: a still frame, then a crossfade. No WebGL, or too slow → layered CSS gradients.
  * Time only advances while the tab is visible. All moves use expo/quint/cubic curves.
  */
 export type SceneMode = "full" | "reduced";
-export type SceneLayout = { cx: number; cy: number; ring: number; heuserTop: number; logoTop: number; logoBottom: number; logoCy: number; logoW: number; subTop: number; btnCy: number; phone: boolean };
 export type SceneEvents = {
-  /** 1 HELLO fades (bots arriving) · 2 Heuser mark · 3 subtitle · 4 Enter ready */
-  stage(n: 1 | 2 | 3 | 4): void;
-  layout(l: SceneLayout): void;
-  /** the first frame is drawn: the intro may now replace the pre-paint cover (same frame) */
+  /** the first frame is drawn (logo included): the server-rendered logo can go (next frame) */
   ready(): void;
   /** the smoke now covers the screen (or the crossfade starts): start the hero entrance, drop the cover */
   open(x: number, y: number): void;
@@ -35,10 +31,12 @@ type Dust = { x: number; y: number; z: number; vx: number; vy: number };
 type Ember = { x: number; y: number; vy: number; s: number; ph: number };
 type Streak = { a: number; d: number; w: number };
 
-// assemble (ms since first paint: the cover shows "HELLO." from 0): bots pour in → logo locks at 1.55 s →
-// Enter is clickable the moment the logo has formed (1.85 s). The scene's clock starts at the time already
-// spent on the cover, but never past the start of the pour, so a late start still shows the assembly.
-const A = { pour: 450, pourDur: 1100, lock: 1550, lockDur: 300, shimmer: 700, hello: 600, brand: 1450, sub: 1700, ready: 1850, ring: 600, ringDur: 1100 };
+// assembly (scene clock, ms): bots pour in from below and dock (0 → 1.1 s), the crisp logo locks in over them and a
+// shimmer runs across it. Played only when the scene starts within 300 ms of the first paint (IntroOverlay);
+// otherwise the clock starts at FORMED, the logo exactly as the server-rendered frame shows it, and only the
+// shimmer runs as the canvas takes over. The ring opens as the live smoke fades in.
+const A = { pourDur: 1100, lock: 1100, lockDur: 300, shimmer: 700, ring: 150, ringDur: 1100 };
+const FORMED = A.lock + A.lockDur;
 const SMOKE_IN = 600; // the live smoke fades in over the matching still
 // dive (ms after Enter): ≈ 1.9 s, a brisk push-in and Baymax pass, then the smoke parts
 const D = { burst: 770, zoom: 1435, ring: 910, cover: 175, coverDur: 700, baymax: 175, baymaxDur: 1190, open: 1070, part: 1155, partDur: 735 };
@@ -68,7 +66,6 @@ const inExpo = (x: number) => (clamp(x) === 0 ? 0 : Math.pow(2, 10 * clamp(x) - 
 const inOutCubic = (x: number) => { x = clamp(x); return x < 0.5 ? 4 * x ** 3 : 1 - Math.pow(-2 * x + 2, 3) / 2; };
 const smooth = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const lerpAngle = (a: number, b: number, t: number) => { let d = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI; if (d < -Math.PI) d += Math.PI * 2; return a + d * t; };
-const grid = (v: number) => Math.round(v / 8) * 8;
 
 /** Soft glowing dot (dust, thruster glow). */
 function glowSprite(inner: string, mid: string) {
@@ -86,11 +83,11 @@ function glowSprite(inner: string, mid: string) {
 
 export function createIntroScene(opts: {
   canvas: HTMLCanvasElement; glCanvas: HTMLCanvasElement; fallback: HTMLElement; root: HTMLElement; shell: HTMLElement;
-  /** the Dragon Forge dragon's shadow: a small canvas sprite over the smoke, under the 2D layer */
-  dragon: HTMLCanvasElement;
+  /** the server-rendered stack (Heuser … Enter) and its logo: the scene draws its logo exactly over that one */
+  stack: HTMLElement; logo: Element;
   mode: SceneMode; baymaxSrc: string; forceCss?: boolean; ev: SceneEvents;
-  /** ms the cover has already been on screen (since first paint) */
-  startAt?: number;
+  /** microbots assemble the logo from nothing (else it starts formed) */
+  assemble?: boolean;
 }) {
   const { canvas: cv, glCanvas, fallback, root, shell, mode, ev } = opts;
   const ctx = cv.getContext("2d")!;
@@ -100,8 +97,6 @@ export function createIntroScene(opts: {
   const dustDot = glowSprite("rgba(255,244,255,1)", "rgba(214,170,255,.5)");
   const fireDot = glowSprite("rgba(255,250,230,1)", "rgba(255,170,80,.6)");
   const emberDot = glowSprite("rgba(255,214,200,1)", "rgba(242,60,72,.75)");
-  const dragon = createDragonSprite(opts.dragon, reduced);
-  let keep = { x: 0, y: 0, rx: 1, ry: 1 };
   const baymax = new Image();
   baymax.decoding = "async";
   if (mode === "full") baymax.src = opts.baymaxSrc;
@@ -118,10 +113,11 @@ export function createIntroScene(opts: {
   let perfN = 0, perfSum = 0, smokeDirty = true;
 
   let W = 0, H = 0, dpr = 1, raf = 0, last = 0;
-  let clock = reduced ? A.ready + 400 : Math.min(Math.max(0, opts.startAt ?? 0), A.pour);
+  let clock = reduced || !opts.assemble ? FORMED : 0;
   const clock0 = clock;
+  const shimmerAt = opts.assemble ? A.lock : clock0; // the shimmer runs as the logo locks, or as the canvas takes over
   let readySent = false;
-  let actAt = -1, skipAt = -1, openAt = -1, fadeT0 = -1, finished = false, stageSent = reduced ? 4 : 0;
+  let actAt = -1, skipAt = -1, openAt = -1, fadeT0 = -1, finished = false;
   let cx = 0, cy = 0, R0 = 0, diag = 0, ox = 0, oy = 0, lw = 0, lh = 0;
   let twist = 0, bright = 0, hover = false;
   let bots: Bot[] = [], orbit: Orbiter[] = [], dust: Dust[] = [], streaks: Streak[] = [], embers: Ember[] = [];
@@ -143,29 +139,19 @@ export function createIntroScene(opts: {
     cv.style.height = `${H}px`;
     smoke?.resize(W, H);
     smokeDirty = true;
-    dragon.resize(W, H, keep);
     diag = Math.hypot(W, H);
   };
 
-  /** Layout on an 8 px grid: Heuser → SYNAXIS → subtitle → Enter, centred in a ring larger than the logo. */
+  /** Layout: the logo where the server-rendered one is (CSS lays out the stack), the vortex at 50 % / 46 %. */
   const layout = () => {
-    lw = grid(Math.min(W * 0.66, H * 0.7, 600));
+    const r = opts.logo.getBoundingClientRect(), st = opts.stack.getBoundingClientRect();
+    lw = r.width;
     lh = (lw * 126) / 890;
-    const heuserH = phone ? 32 : 40, g1 = phone ? 16 : 24, g2 = phone ? 16 : 24, subH = phone ? 16 : 24, g3 = phone ? 32 : 40, btnH = phone ? 48 : 56;
-    const stack = heuserH + g1 + lh + g2 + subH + g3 + btnH;
+    ox = r.left;
+    oy = r.top + (r.height - lh) / 2;
     cx = W / 2;
-    cy = grid(H * 0.46);
-    R0 = Math.max(lw / 2 + 56, stack / 2 + 40);
-    const top = grid(cy - stack / 2);
-    oy = top + heuserH + g1;
-    ox = cx - lw / 2;
-    const subTop = oy + lh + g2;
-    const l: SceneLayout = { cx, cy, ring: R0, heuserTop: top, logoTop: oy, logoBottom: oy + lh, logoCy: oy + lh / 2, logoW: lw, subTop, btnCy: subTop + subH + g3 + btnH / 2, phone };
-    ev.layout(l);
-    // the dragon fades further behind this: the whole stack, Heuser mark to Enter button
-    const bottom = l.btnCy + btnH / 2;
-    keep = { x: cx, y: (top + bottom) / 2, rx: Math.max(lw / 2 + 48, 140), ry: (bottom - top) / 2 + 40 };
-    dragon.resize(W, H, keep);
+    cy = Math.round(H * 0.46);
+    R0 = Math.max(lw / 2 + 56, st.height / 2 + 40);
     // crisp logo art at device resolution
     logoArt.width = layer.width = Math.ceil((lw + PAD * 2) * dpr);
     logoArt.height = layer.height = Math.ceil((lh + PAD * 2) * dpr);
@@ -225,7 +211,7 @@ export function createIntroScene(opts: {
     if (actAt >= 0 || finished) return;
     actAt = clock;
     for (const b of bots) {
-      const p = reduced ? 1 : outQuint(((clock - A.pour) / A.pourDur - b.delay) / 0.6);
+      const p = reduced ? 1 : outQuint((clock / A.pourDur - b.delay) / 0.6);
       b.fx = b.sx + (b.tx - b.sx) * p + b.ox;
       b.fy = b.sy + (b.ty - b.sy) * p + b.oy;
       b.fa = b.dock;
@@ -318,8 +304,6 @@ export function createIntroScene(opts: {
       fallback.style.filter = bright > 0.01 ? `brightness(${(1 + bright * 0.3).toFixed(2)})` : "";
     }
 
-    dragon.frame((clock - clock0) / 1000, act);
-
     // 2D layer
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, cv.width, cv.height);
@@ -330,7 +314,7 @@ export function createIntroScene(opts: {
       if (!smoke && ringA > 0.01) drawRingGlow(ringR, ringA * a2 * (1 + bright * (0.3 + 0.3 * Math.sin(clock / 1000 * 6))));
       drawOrbit(act, ringR, ringA > 0 ? a2 * (1 - smooth(diag * 0.45, diag * 0.9, ringR)) : 0);
       if (actAt < 0) {
-        drawHalo(fadeIn * smooth(A.pour, A.lock, clock));
+        drawHalo(fadeIn * smooth(0, A.lock, clock));
         drawLogo(s);
       } else {
         drawBurst(act);
@@ -339,14 +323,8 @@ export function createIntroScene(opts: {
       }
     }
 
-    if (!reduced && actAt < 0) {
-      if (stageSent < 1 && clock > A.hello) ev.stage((stageSent = 1));
-      if (stageSent < 2 && clock > A.brand) ev.stage((stageSent = 2));
-      if (stageSent < 3 && clock > A.sub) ev.stage((stageSent = 3));
-      if (stageSent < 4 && clock > A.ready) ev.stage((stageSent = 4));
-    }
     if (!readySent) {
-      // first frame drawn (smoke + canvas): show the intro in this same frame; until now the cover is on top
+      // first frame drawn (smoke + canvas, logo included): the server-rendered logo can go
       readySent = true;
       ev.ready();
     }
@@ -479,7 +457,7 @@ export function createIntroScene(opts: {
       layerCtx.globalAlpha = L;
       layerCtx.drawImage(logoArt, 0, 0);
       layerCtx.globalAlpha = 1;
-      const st = (clock - A.lock) / A.shimmer;
+      const st = (clock - shimmerAt) / A.shimmer;
       if (!reduced && st > 0 && st < 1) {
         const bx = (-0.25 + 1.5 * inOutCubic(st)) * layer.width, bw = layer.width * 0.16;
         const g = layerCtx.createLinearGradient(bx - bw, 0, bx + bw, 0);
@@ -515,7 +493,7 @@ export function createIntroScene(opts: {
     }
     // the bots: all of them while assembling; once locked, only those broken off (or under the cursor/ripple)
     for (const b of bots) {
-      const p = reduced ? 1 : outQuint(((clock - A.pour) / A.pourDur - b.delay) / 0.6);
+      const p = reduced ? 1 : outQuint((clock / A.pourDur - b.delay) / 0.6);
       if (p <= 0) continue;
       let x = b.sx + (b.tx - b.sx) * p, y = b.sy + (b.ty - b.sy) * p;
       if (p >= 1 && !reduced) loose(b, x, y);
