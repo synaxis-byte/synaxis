@@ -64,7 +64,7 @@ export async function Home() {
           <div className="pb-12 md:pb-20">
             <p className="flex items-center gap-2.5 font-mono text-xs font-bold uppercase tracking-[0.22em] text-[var(--band-body)]">
               <HeuserMark className="h-5 w-auto shrink-0" />
-              Heuser Science Society presents
+              Dragon Forge presents
             </p>
             <h1 className="mt-4" data-hero-item style={{ "--i": 0 } as React.CSSProperties}>
               <span className="sr-only">Synaxis {settings.season_label}</span>
