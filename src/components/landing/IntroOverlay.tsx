@@ -1,8 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Skyline } from "@/components/decor/Skyline";
-import { HeuserMark } from "@/components/brand/Heuser";
-import { HEUSER_WORD, HEUSER_WORD_VIEWBOX } from "@/components/brand/heuser-paths";
+import { HeuserMark, HeuserWordmark } from "@/components/brand/Heuser";
 import { bh6 } from "@/lib/bh6-assets";
 import { createIntroScene, type IntroScene, type SceneLayout, type SceneMode } from "./intro-scene";
 
@@ -223,12 +222,10 @@ export function IntroOverlay() {
               <span aria-hidden className="absolute left-full top-1/2 ml-1 h-[.9em] w-[.5em] -translate-y-1/2 bg-[#C04BD9] motion-safe:animate-[blink_1s_steps(2)_infinite]" />
             </span>
           </p>
-          {/* Heuser mark + traced HEUSER lettering */}
-          <div className={`pointer-events-none absolute left-1/2 flex h-8 -translate-x-1/2 items-center gap-3 text-white transition-opacity sm:h-10 ${show(stage >= 2)}`} style={{ top: box.heuserTop }}>
-            <HeuserMark className="h-8 w-auto sm:h-10" />
-            <svg viewBox={HEUSER_WORD_VIEWBOX} className="h-3 w-auto sm:h-3.5" role="img" aria-label="Heuser">
-              <path d={HEUSER_WORD} fill="currentColor" fillRule="evenodd" />
-            </svg>
+          {/* Heuser mark + the traced HEUSER COLLEGE wordmark (one line; shrinks rather than wraps on narrow phones) */}
+          <div className={`pointer-events-none absolute left-1/2 flex h-8 max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 whitespace-nowrap text-white transition-opacity sm:h-10 ${show(stage >= 2)}`} style={{ top: box.heuserTop }}>
+            <HeuserMark className="h-8 w-auto shrink-0 sm:h-10" />
+            <HeuserWordmark title="Heuser College" className="h-3 w-auto min-w-0 max-w-full sm:h-3.5" />
           </div>
           {/* one subtitle line */}
           <p
