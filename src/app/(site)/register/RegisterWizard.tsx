@@ -19,6 +19,7 @@ import {
   DELEGATION_TYPES,
   GRADES,
   HEARD_FROM,
+  isCollegeEmail,
   moduleSlots,
   registrationBase,
   ruleIssues,
@@ -71,6 +72,8 @@ export function RegisterWizard(props: {
   draftSavedAt: string | null;
   teamId: string | null;
   submittedAt: string | null;
+  /** Editing a team with a verified payment: the Heuser discount rate it was charged. */
+  lockedInternalDiscount?: number;
 }) {
   const { settings, modules, rules, user, teamId } = props;
   const router = useRouter();
@@ -87,9 +90,9 @@ export function RegisterWizard(props: {
   const schema = useMemo(
     () =>
       registrationBase.superRefine((d, ctx) => {
-        for (const i of ruleIssues(d as RegistrationData, rules)) ctx.addIssue({ code: "custom", path: i.path, message: i.message });
+        for (const i of ruleIssues(d as RegistrationData, rules, user.email)) ctx.addIssue({ code: "custom", path: i.path, message: i.message });
       }),
-    [rules],
+    [rules, user.email],
   );
 
   const defaults: WizardValues = {
@@ -215,8 +218,8 @@ export function RegisterWizard(props: {
   }, [teamSize, step, rules.team_min, rules.team_max]);
 
   const fee = useMemo(
-    () => computeFee(settings, teamSize, props.submittedAt ? new Date(props.submittedAt) : new Date()),
-    [settings, teamSize, props.submittedAt],
+    () => computeFee(settings, teamSize, props.submittedAt ? new Date(props.submittedAt) : new Date(), values.delegation_type, props.lockedInternalDiscount),
+    [settings, teamSize, props.submittedAt, values.delegation_type, props.lockedInternalDiscount],
   );
 
   const onInvalidStep = useCallback((errors: FieldErrors<WizardValues>) => {
@@ -246,7 +249,7 @@ export function RegisterWizard(props: {
     }
     // Settings-dependent rules (team size, module count, email domain…) for THIS step.
     // The resolver's superRefine only runs once every step is valid, so check them here too.
-    const stepIssues = ruleIssues(getValues(), rules).filter((i) => STEP_FIELDS[step].includes(String(i.path[0]) as FieldPath<WizardValues>));
+    const stepIssues = ruleIssues(getValues(), rules, user.email).filter((i) => STEP_FIELDS[step].includes(String(i.path[0]) as FieldPath<WizardValues>));
     if (stepIssues.length) {
       stepIssues.forEach((i) =>
         setError((i.path.length === 1 && i.path[0] === "members" ? "members.root" : i.path.join(".")) as FieldPath<WizardValues>, { message: i.message }),
@@ -373,6 +376,12 @@ export function RegisterWizard(props: {
                             ? "Sent by your school. All members are from one institution."
                             : "Students who enter on their own. Members may come from different schools."}
                       </span>
+                      {v === "internal" && !isCollegeEmail(user.email, rules.internal_email_domain) && (
+                        <span className="mt-1 block text-sm font-semibold text-[var(--warning)]">
+                          You&apos;re signed in as <span className="[overflow-wrap:anywhere]">{user.email}</span>. To choose this,{" "}
+                          <a className="underline underline-offset-4" href="/login?next=%2Fregister">sign in with your @{rules.internal_email_domain} email</a>.
+                        </span>
+                      )}
                     </span>
                   </label>
                 ))}

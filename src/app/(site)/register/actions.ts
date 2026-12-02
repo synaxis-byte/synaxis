@@ -5,7 +5,7 @@ import { getUser } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { rateLimit } from "@/lib/rate-limit";
 import { getModules, getSettings, registrationState, rulesFrom } from "@/lib/content";
-import { computeFee } from "@/lib/fees";
+import { computeFee, lockedInternalDiscount, type FeeBreakdown } from "@/lib/fees";
 import { normalizePkMobile } from "@/lib/phone";
 import { registrationBase, ruleIssues, type RegistrationData } from "@/lib/validation/registration";
 import { sendEmail } from "@/lib/email/send";
@@ -73,13 +73,13 @@ export async function submitRegistration(raw: unknown, teamId?: string): Promise
   }
   const d = normalise(parsed.data);
   const rules = rulesFrom(settings, modules);
-  const issues = ruleIssues(d, rules);
+  const issues = ruleIssues(d, rules, user.email);
   if (issues.length) return { ok: false, error: issues[0].message, fieldErrors: issues };
 
   const admin = createAdminClient();
-  let existing: { id: string; submitted_at: string; status: string; total_fee: number } | null = null;
+  let existing: { id: string; submitted_at: string; status: string; total_fee: number; fee_breakdown: Json; payments: { status: string }[] } | null = null;
   {
-    const { data } = await admin.from("teams").select("id, submitted_at, status, total_fee").eq("owner_id", user.id).maybeSingle();
+    const { data } = await admin.from("teams").select("id, submitted_at, status, total_fee, fee_breakdown, payments(status)").eq("owner_id", user.id).maybeSingle();
     existing = data;
   }
   if (teamId) {
@@ -95,7 +95,9 @@ export async function submitRegistration(raw: unknown, teamId?: string): Promise
 
   // Fee tier is fixed by the ORIGINAL submission time (A4).
   const tierAt = existing ? new Date(existing.submitted_at) : now;
-  const fee = computeFee(settings, d.members.length + 1, tierAt);
+  // A team with a verified payment keeps the Heuser discount rate it was charged.
+  const locked = existing ? lockedInternalDiscount(existing.payments, existing.fee_breakdown as unknown as FeeBreakdown) : undefined;
+  const fee = computeFee(settings, d.members.length + 1, tierAt, d.delegation_type, locked);
   const compulsory = rules.compulsoryModuleIds;
   const ranked = d.module_ranking.filter((id) => !compulsory.includes(id));
 

@@ -624,6 +624,7 @@ export type Database = {
           event_start: string
           id: number
           instagram_url: string
+          internal_discount: number
           internal_email_domain: string
           modules_max: number
           modules_min: number
@@ -655,6 +656,7 @@ export type Database = {
           event_start?: string
           id?: number
           instagram_url?: string
+          internal_discount?: number
           internal_email_domain?: string
           modules_max?: number
           modules_min?: number
@@ -686,6 +688,7 @@ export type Database = {
           event_start?: string
           id?: number
           instagram_url?: string
+          internal_discount?: number
           internal_email_domain?: string
           modules_max?: number
           modules_min?: number

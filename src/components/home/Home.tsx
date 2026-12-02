@@ -230,6 +230,12 @@ export async function Home({ intro = false }: { intro?: boolean }) {
           <div>
             <h3 className="mb-4 font-display text-2xl font-extrabold">Fees</h3>
             <FeeReceipt s={settings} teamMin={settings.team_min} teamMax={settings.team_max} />
+            {settings.internal_discount > 0 && (
+              <p className="mt-6 max-w-xl text-sm text-[var(--ink-muted)]">
+                Heuser College students get {formatRs(settings.internal_discount)} off per delegate. Register as an Internal team with your{" "}
+                <span className="whitespace-nowrap">@{settings.internal_email_domain}</span> email.
+              </p>
+            )}
           </div>
           <div className="lg:pt-12">
             <BoardingPass s={settings} />

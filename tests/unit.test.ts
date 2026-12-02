@@ -8,22 +8,22 @@ import { introCriticalCss } from "../src/components/landing/intro-critical";
 import { realWhatsapp, siteWhatsapp, receiptWhatsapp, stripWhatsappClauses } from "../src/lib/whatsapp";
 import { ruleIssues, moduleSlots, type RegistrationData, type Rules } from "../src/lib/validation/registration";
 
-const settings = { delegation_fee_early: 4000, delegation_fee_regular: 5000, early_fee: 2500, regular_fee: 3500, early_bird_deadline: "2026-12-15T23:59:00+05:00" };
+const settings = { delegation_fee_early: 4000, delegation_fee_regular: 5000, early_fee: 2500, regular_fee: 3500, internal_discount: 500, early_bird_deadline: "2026-12-15T23:59:00+05:00" };
 
 test("fee: early bird = delegation + members × early", () => {
-  const f = computeFee(settings, 5, new Date("2026-12-01T10:00:00+05:00"));
+  const f = computeFee(settings, 5, new Date("2026-12-01T10:00:00+05:00"), "external_independent");
   assert.equal(f.tier, "early");
   assert.equal(f.delegationFee, 4000);
   assert.equal(f.total, 4000 + 5 * 2500);
 });
 test("fee: after deadline is regular", () => {
-  const f = computeFee(settings, 4, new Date("2026-12-16T00:00:00+05:00"));
+  const f = computeFee(settings, 4, new Date("2026-12-16T00:00:00+05:00"), "external_independent");
   assert.equal(f.tier, "regular");
   assert.equal(f.delegationFee, 5000);
   assert.equal(f.total, 5000 + 4 * 3500);
 });
 test("fee: exactly at the deadline is still early", () => {
-  assert.equal(computeFee(settings, 4, new Date("2026-12-15T23:59:00+05:00")).tier, "early");
+  assert.equal(computeFee(settings, 4, new Date("2026-12-15T23:59:00+05:00"), "external_independent").tier, "early");
 });
 
 test("phone: PK mobile formats normalise to +92", () => {
@@ -42,27 +42,27 @@ const base = (over: Partial<RegistrationData> = {}): RegistrationData => ({
   heard_from: "Instagram", agree_rules: true, agree_conduct: true, agree_media: true, ...over,
 });
 
-test("rules: valid team has no issues", () => assert.deepEqual(ruleIssues(base(), rules), []));
+test("rules: valid team has no issues", () => assert.deepEqual(ruleIssues(base(), rules, "h@x.com"), []));
 test("rules: team of 3 (incl. head) is too small; 7 too big", () => {
-  assert.ok(ruleIssues(base({ members: [member(1), member(2)] }), rules).some((i) => i.path[0] === "members"));
-  assert.ok(ruleIssues(base({ members: [1, 2, 3, 4, 5, 6].map((n) => member(n)) }), rules).some((i) => i.path[0] === "members"));
+  assert.ok(ruleIssues(base({ members: [member(1), member(2)] }), rules, "h@x.com").some((i) => i.path[0] === "members"));
+  assert.ok(ruleIssues(base({ members: [1, 2, 3, 4, 5, 6].map((n) => member(n)) }), rules, "h@x.com").some((i) => i.path[0] === "members"));
 });
 test("rules: compulsory module excluded; must rank 3–4 more", () => {
   assert.deepEqual(moduleSlots(rules), { min: 3, max: 4 });
-  assert.ok(ruleIssues(base({ module_ranking: [2, 3] }), rules).some((i) => i.path[0] === "module_ranking"));
-  assert.ok(ruleIssues(base({ module_ranking: [2, 3, 4, 5, 6] }), rules).some((i) => i.path[0] === "module_ranking"));
-  assert.ok(ruleIssues(base({ module_ranking: [2, 2, 3] }), rules).some((i) => i.message.includes("once")));
-  assert.deepEqual(ruleIssues(base({ module_ranking: [1, 2, 3, 4] }), rules), []); // compulsory id is ignored if sent
+  assert.ok(ruleIssues(base({ module_ranking: [2, 3] }), rules, "h@x.com").some((i) => i.path[0] === "module_ranking"));
+  assert.ok(ruleIssues(base({ module_ranking: [2, 3, 4, 5, 6] }), rules, "h@x.com").some((i) => i.path[0] === "module_ranking"));
+  assert.ok(ruleIssues(base({ module_ranking: [2, 2, 3] }), rules, "h@x.com").some((i) => i.message.includes("once")));
+  assert.deepEqual(ruleIssues(base({ module_ranking: [1, 2, 3, 4] }), rules, "h@x.com"), []); // compulsory id is ignored if sent
 });
 test("rules: internal teams need the college domain", () => {
-  const issues = ruleIssues(base({ delegation_type: "internal" }), rules);
+  const issues = ruleIssues(base({ delegation_type: "internal" }), rules, "h@x.com");
   assert.ok(issues.length >= 4);
 });
 test("rules: official delegations share one institution", () => {
-  assert.ok(ruleIssues(base({ delegation_type: "external_official", members: [member(1), member(2), member(3, "Other")] }), rules).some((i) => i.path.join(".") === "members.2.institution"));
+  assert.ok(ruleIssues(base({ delegation_type: "external_official", members: [member(1), member(2), member(3, "Other")] }), rules, "h@x.com").some((i) => i.path.join(".") === "members.2.institution"));
 });
 test("rules: duplicate emails rejected", () => {
-  assert.ok(ruleIssues(base({ members: [member(1), member(1), member(3)] }), rules).some((i) => i.message.includes("different email")));
+  assert.ok(ruleIssues(base({ members: [member(1), member(1), member(3)] }), rules, "h@x.com").some((i) => i.message.includes("different email")));
 });
 
 import { allocate } from "../src/lib/allocation";
@@ -140,7 +140,7 @@ test("optional needs / heard_from_other normalise to null", () => {
 
 // ---- early-bird discount maths ----
 import { earlyBirdOffer, earlyBirdMax, computeFee as cf, feeLabel, isEarlyBird } from "../src/lib/fees";
-const eb = { delegation_fee_early: 0, delegation_fee_regular: 4500, early_fee: 2500, regular_fee: 3500, early_bird_deadline: "2026-12-15T23:59:00+05:00" };
+const eb = { delegation_fee_early: 0, delegation_fee_regular: 4500, early_fee: 2500, regular_fee: 3500, internal_discount: 500, early_bird_deadline: "2026-12-15T23:59:00+05:00" };
 test("early bird: team of 4 → 18,500 vs 10,000, save 8,500 (45%)", () => {
   const o = earlyBirdOffer(eb, 4);
   assert.deepEqual([o.regular, o.early, o.saving, o.percent], [18500, 10000, 8500, 45]);
@@ -154,7 +154,7 @@ test("early bird: max saving is the 6-member Rs, max % the 4-member", () => {
 });
 test("early bird: free delegation fee label and computeFee discount", () => {
   assert.equal(feeLabel(0), "FREE");
-  const f = cf(eb, 5, new Date("2026-12-01T10:00:00+05:00"));
+  const f = cf(eb, 5, new Date("2026-12-01T10:00:00+05:00"), "external_official");
   assert.equal(f.total, 12500);
   assert.equal(f.regularTotal, 22000);
   assert.equal(f.discount, 9500);
@@ -162,7 +162,7 @@ test("early bird: free delegation fee label and computeFee discount", () => {
 test("early bird: exactly at the deadline still early; one ms later regular with no discount", () => {
   const at = new Date(eb.early_bird_deadline);
   assert.ok(isEarlyBird(eb, at));
-  const late = cf(eb, 5, new Date(at.getTime() + 1));
+  const late = cf(eb, 5, new Date(at.getTime() + 1), "external_official");
   assert.equal(late.tier, "regular");
   assert.equal(late.discount, 0);
   assert.equal(late.total, late.regularTotal);
@@ -210,4 +210,59 @@ test("dragon: the glide silhouette stays inside its box; the critical CSS carrie
   for (const sel of [".intro-dragon{", "@keyframes intro-dragon{", ".intro-enter{", "html[data-intro] .intro-root{display:block!important}"]) assert.ok(css.includes(sel), sel);
   assert.ok(!/url\("data:[^"]*"[^)]/.test(css), "no stray quotes inside the data URI");
   assert.equal((css.match(/{/g) ?? []).length, (css.match(/}/g) ?? []).length, "balanced braces");
+});
+
+// ---- Heuser student discount ----
+import { feeLines, lockedInternalDiscount } from "../src/lib/fees";
+import { feesSentence } from "../src/lib/fee-copy";
+import { isCollegeEmail } from "../src/lib/validation/registration";
+const hs = { delegation_fee_early: 0, delegation_fee_regular: 2000, early_fee: 3500, regular_fee: 4000, internal_discount: 500, early_bird_deadline: "2026-12-15T23:59:00+05:00" };
+const before = new Date("2026-12-01T10:00:00+05:00"), after = new Date("2026-12-16T00:00:00+05:00");
+test("heuser: external, early bird, 4 members pays no discount", () => {
+  const f = computeFee(hs, 4, before, "external_official");
+  assert.deepEqual([f.total, f.internalDiscount, feeLines(f).internal], [14000, 0, 0]);
+});
+test("heuser: internal, early bird, 4 members is Rs 2,000 less than external; early-bird line unchanged", () => {
+  const ext = computeFee(hs, 4, before, "external_independent"), f = computeFee(hs, 4, before, "internal");
+  assert.equal(ext.total - f.total, 2000);
+  assert.equal(f.discount, ext.discount);
+  assert.equal(f.delegationFee, ext.delegationFee);
+  const l = feeLines(f);
+  assert.equal(l.lines.reduce((s, x) => s + x.amount, 0) - l.discount - l.internal, f.total);
+  assert.equal(l.saved, "You saved Rs 6,000 with early bird and the Heuser student discount.");
+});
+test("heuser: internal, regular, 6 members; the discount survives the end of early bird", () => {
+  const f = computeFee(hs, 6, after, "internal");
+  assert.deepEqual([f.tier, f.total, f.internalDiscount, f.discount], ["regular", 2000 + 6 * 3500, 3000, 0]);
+  assert.equal(computeFee(hs, 4, after, "internal").total, 2000 + 4 * 3500);
+});
+test("heuser: the per-delegate fee never goes below 0; a missing setting means no discount", () => {
+  assert.equal(computeFee({ ...hs, internal_discount: 9999 }, 4, before, "internal").total, 0);
+  assert.equal(computeFee({ ...hs, internal_discount: 9999 }, 4, after, "internal").total, 2000);
+  assert.equal(computeFee({ ...hs, internal_discount: undefined as unknown as number }, 4, before, "internal").total, 14000);
+});
+test("heuser: a verified payment locks the rate that was charged; old breakdowns had none", () => {
+  const paid = [{ status: "rejected" }, { status: "verified" }];
+  assert.equal(lockedInternalDiscount([{ status: "under_review" }], { internalPerDelegate: 500 }), undefined);
+  assert.equal(lockedInternalDiscount(paid, { internalPerDelegate: 500 }), 500);
+  assert.equal(lockedInternalDiscount(paid, {}), 0);
+  assert.equal(computeFee(hs, 4, before, "internal", 0).total, 14000);
+  assert.equal(computeFee({ ...hs, internal_discount: 700 }, 4, before, "internal", 500).total, 12000);
+  assert.equal(computeFee(hs, 4, before, "external_official", 500).total, 14000);
+});
+test("heuser: breakdowns saved before the discount still display", () => {
+  const l = feeLines({ tier: "early", total: 14500, members: 4, perDelegate: 2500, delegationFee: 4500, delegatesTotal: 10000 });
+  assert.deepEqual([l.total, l.discount, l.internal, l.saved], [14500, 0, 0, null]);
+});
+test("heuser: internal teams need a Head Delegate signed in with the college email", () => {
+  const c = (n: number) => ({ ...member(n), email: `m${n}@heusercollege.edu.pk` });
+  const d = base({ delegation_type: "internal", head_email: "h@heusercollege.edu.pk", members: [c(1), c(2), c(3)] });
+  assert.deepEqual(ruleIssues(d, rules, "Head@HeuserCollege.edu.pk"), []);
+  assert.deepEqual(ruleIssues(d, rules, "h@gmail.com").map((i) => i.path[0]), ["delegation_type"]);
+  for (const bad of ["h@x.heusercollege.edu.pk", "h@notheusercollege.edu.pk", "h@heusercollege.edu.pk.evil.com", ""]) assert.equal(isCollegeEmail(bad, rules.internal_email_domain), false, bad);
+});
+test("heuser: the fees FAQ sentence carries the discount from settings", () => {
+  assert.ok(feesSentence({ ...hs, team_min: 4 }, "on").endsWith("Heuser students get Rs 500 off per delegate, so each pays Rs 3,000."));
+  assert.ok(feesSentence({ ...hs, team_min: 4 }, "after").endsWith("Heuser students get Rs 500 off per delegate, so each pays Rs 3,500."));
+  assert.ok(!feesSentence({ ...hs, internal_discount: 0, team_min: 4 }, "on").includes("Heuser"));
 });

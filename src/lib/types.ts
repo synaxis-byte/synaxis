@@ -44,6 +44,7 @@ export type Settings = {
   delegation_fee_regular: number;
   early_fee: number;
   regular_fee: number;
+  internal_discount: number;
   registration_opens_at: string;
   early_bird_deadline: string;
   registration_closes_at: string;

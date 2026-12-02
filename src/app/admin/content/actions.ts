@@ -200,6 +200,7 @@ export async function saveSettings(_: FormResult | null, f: FormData): Promise<F
       delegation_fee_regular: int("delegation_fee_regular"),
       early_fee: int("early_fee"),
       regular_fee: int("regular_fee"),
+      internal_discount: int("internal_discount"),
       registration_opens_at: when("registration_opens_at"),
       early_bird_deadline: when("early_bird_deadline"),
       registration_closes_at: when("registration_closes_at"),

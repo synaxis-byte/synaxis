@@ -94,6 +94,7 @@ export default async function TeamsPage(props: PageProps<"/admin/teams">) {
         <TeamDrawer
           team={detail as never}
           modules={modules}
+          internalDomain={settings.internal_email_domain}
           closeHref={qs({ team: undefined })}
           canFinance={hasRole(staff, "super_admin", "finance")}
           canSuper={hasRole(staff, "super_admin")}

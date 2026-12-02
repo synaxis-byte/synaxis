@@ -20,6 +20,8 @@ type Row = {
   fee_tier: string;
   submitted_at: string;
   whatsapp_shared_at: string | null;
+  /** internal team with a member whose email is not on the college domain */
+  email_flag: boolean;
   module_preferences: { module_id: number; rank: number }[];
   module_allocations: { module_id: number }[];
   payments: { status: string; amount: number }[];
@@ -97,7 +99,7 @@ export function TeamsTable({ rows, modules, canBulk, baseQuery }: { rows: Row[];
                     <Link href={link(r.id)} scroll={false} className="font-semibold hover:underline">{r.team_name}</Link>
                     <p className="text-xs text-[var(--ink-muted)]">{r.head_name}</p>
                   </td>
-                  <td className="max-w-[12rem] truncate px-3 py-2.5" title={r.institution}>{r.institution}<p className="text-xs text-[var(--ink-muted)]">{r.delegation_type.replace("external_", "ext. ")}</p></td>
+                  <td className="max-w-[12rem] truncate px-3 py-2.5" title={r.institution}>{r.institution}<p className="text-xs text-[var(--ink-muted)]">{r.delegation_type.replace("external_", "ext. ")}</p>{r.email_flag && <p className="text-[10px] font-semibold text-[var(--danger)]">Non-college email</p>}</td>
                   <td className="px-3 py-2.5">
                     <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${statusTone[r.status] ?? ""}`}>{STATUS_LABEL[r.status]}</span>
                     {r.whatsapp_shared_at && r.status === "pending_payment" && <p className="mt-1 text-[10px] font-semibold text-[var(--warning)]">WhatsApp opened</p>}

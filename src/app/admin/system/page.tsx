@@ -30,7 +30,7 @@ export default async function SystemPage() {
   });
 
   const [settings, modules, faqs, bank, buckets, users, profiles, roles, lastEmail] = await Promise.all([
-    admin.from("settings").select("delegation_fee_early, registration_open, updated_at").eq("id", 1).maybeSingle(),
+    admin.from("settings").select("internal_discount, registration_open, updated_at").eq("id", 1).maybeSingle(),
     admin.from("modules").select("slug, is_compulsory"),
     admin.from("faqs").select("id", { count: "exact", head: true }),
     admin.from("payment_details").select("iban").eq("id", 1).maybeSingle(),
@@ -44,7 +44,7 @@ export default async function SystemPage() {
     group: "Database",
     items: [
       { label: "Reachable with the secret key", ok: !settings.error, detail: settings.error?.message },
-      { label: "Latest migration applied (split delegation fee)", ok: !settings.error && settings.data?.delegation_fee_early !== undefined },
+      { label: "Latest migration applied (Heuser student discount)", ok: !settings.error && settings.data?.internal_discount !== undefined },
       { label: "Settings row", ok: !!settings.data, detail: settings.data ? `registration ${settings.data.registration_open ? "open" : "closed"} · updated ${formatDate(settings.data.updated_at, true)}` : undefined },
       { label: "Modules seeded (Kabuki Caper compulsory)", ok: (modules.data?.length ?? 0) >= 9 && !!modules.data?.some((m) => m.slug === "kabuki-caper" && m.is_compulsory), detail: `${modules.data?.length ?? 0} modules` },
       { label: "FAQs", ok: (faqs.count ?? 0) > 0, detail: `${faqs.count ?? 0}` },

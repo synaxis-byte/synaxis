@@ -100,8 +100,15 @@ export type RegistrationData = z.infer<typeof step1> &
   z.infer<typeof step4> &
   z.infer<typeof step5>;
 
-/** Cross-field rules that depend on admin settings. Returns issues as {path, message}. */
-export function ruleIssues(d: RegistrationData, rules: Rules): { path: (string | number)[]; message: string }[] {
+/** True for an address on the college domain exactly (not a subdomain or look-alike). */
+export const isCollegeEmail = (email: string, domain: string) => email.trim().toLowerCase().endsWith("@" + domain.toLowerCase());
+
+/**
+ * Cross-field rules that depend on admin settings. Returns issues as {path, message}.
+ * `signedInEmail` is the verified address of the session: internal teams get a discount, so their Head Delegate
+ * must be signed in with a college email (typed emails alone prove nothing).
+ */
+export function ruleIssues(d: RegistrationData, rules: Rules, signedInEmail: string): { path: (string | number)[]; message: string }[] {
   const issues: { path: (string | number)[]; message: string }[] = [];
   const teamSize = d.members.length + 1;
   if (teamSize < rules.team_min || teamSize > rules.team_max) {
@@ -116,10 +123,12 @@ export function ruleIssues(d: RegistrationData, rules: Rules): { path: (string |
   });
   if (d.delegation_type === "internal") {
     const dom = "@" + rules.internal_email_domain.toLowerCase();
-    if (!d.head_email.toLowerCase().endsWith(dom))
+    if (!isCollegeEmail(signedInEmail, rules.internal_email_domain))
+      issues.push({ path: ["delegation_type"], message: `Sign in with your ${dom} email to register an internal team.` });
+    if (!isCollegeEmail(d.head_email, rules.internal_email_domain))
       issues.push({ path: ["head_email"], message: `Internal teams must use ${dom} emails.` });
     d.members.forEach((m, i) => {
-      if (!m.email.toLowerCase().endsWith(dom))
+      if (!isCollegeEmail(m.email, rules.internal_email_domain))
         issues.push({ path: ["members", i, "email"], message: `Internal teams must use ${dom} emails.` });
     });
   }

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "@/components/ui/toast-store";
 import { formatRs, type FeeBreakdown } from "@/lib/fees";
 import { formatDate } from "@/lib/dates";
+import { isCollegeEmail } from "@/lib/validation/registration";
 import { STATUS_LABEL, type Module, type TeamStatus } from "@/lib/types";
 import { recordManualPayment, rejectPayment, saveAdminNotes, setTeamCancelled, setWaiverReceived, signedFileUrl, verifyPayment } from "@/app/admin/actions";
 import { statusTone } from "./TeamsTable";
@@ -23,7 +24,7 @@ type Team = {
 };
 
 /** Detail drawer — inflates out of Baymax's charging case. */
-export function TeamDrawer({ team, modules, closeHref, canFinance, canSuper }: { team: Team; modules: Module[]; closeHref: string; canFinance: boolean; canSuper: boolean; paymentDeadline: string }) {
+export function TeamDrawer({ team, modules, internalDomain, closeHref, canFinance, canSuper }: { team: Team; modules: Module[]; internalDomain: string; closeHref: string; canFinance: boolean; canSuper: boolean; paymentDeadline: string }) {
   const router = useRouter();
   const panel = useRef<HTMLDivElement>(null);
   const [pending, start] = useTransition();
@@ -59,6 +60,7 @@ export function TeamDrawer({ team, modules, closeHref, canFinance, canSuper }: {
   const members = [...team.team_members].sort((a, b) => a.position - b.position);
   const payments = [...team.payments].sort((a, b) => b.created_at.localeCompare(a.created_at));
   const verified = payments.filter((p) => p.status === "verified").reduce((s, p) => s + p.amount, 0);
+  const offDomain = team.delegation_type === "internal" ? members.filter((m) => !isCollegeEmail(m.email, internalDomain)) : [];
   const modName = (id: number) => modules.find((m) => m.id === id)?.name ?? `#${id}`;
 
   return (
@@ -82,6 +84,11 @@ export function TeamDrawer({ team, modules, closeHref, canFinance, canSuper }: {
             <p>WhatsApp <a className="plasma-link" href={`https://wa.me/${team.head_whatsapp.replace(/\D/g, "")}`} target="_blank" rel="noopener">{team.head_whatsapp}</a>{team.head_alt_phone ? ` · alt ${team.head_alt_phone}` : ""}</p>
             <p className="text-[var(--ink-muted)]">{team.institution}, {team.city} · {team.delegation_type.replace(/_/g, " ")}</p>
             <p className="text-[var(--ink-muted)]">Guardian: {team.guardian_name} ({team.guardian_phone})</p>
+            {offDomain.length > 0 && (
+              <p className="mt-2 rounded bg-[var(--danger)]/15 p-2 font-semibold text-[var(--danger)]">
+                Internal team with non-@{internalDomain} emails: {offDomain.map((m) => `${m.full_name} (${m.email})`).join(", ")}
+              </p>
+            )}
             {team.needs && <p className="mt-2 rounded bg-[var(--surface-2)] p-2">Needs: {team.needs}</p>}
           </section>
 
@@ -92,7 +99,7 @@ export function TeamDrawer({ team, modules, closeHref, canFinance, canSuper }: {
               <p className="font-mono">{formatRs(verified)} / {formatRs(team.total_fee)}</p>
             </div>
             <p className="text-xs text-[var(--ink-muted)]">
-              {formatRs(team.fee_breakdown.delegationFee)} + {team.fee_breakdown.members} × {formatRs(team.fee_breakdown.perDelegate)} ({team.fee_breakdown.tier})
+              {formatRs(team.fee_breakdown.delegationFee)} + {team.fee_breakdown.members} × {formatRs(team.fee_breakdown.perDelegate)}{team.fee_breakdown.internalDiscount ? ` − ${formatRs(team.fee_breakdown.internalDiscount)} Heuser discount` : ""} ({team.fee_breakdown.tier})
               {team.whatsapp_shared_at && ` · WhatsApp opened ${formatDate(team.whatsapp_shared_at, true)}`}
             </p>
             {payments.length === 0 && <p className="mt-3 text-[var(--ink-muted)]">No receipt uploaded yet.</p>}

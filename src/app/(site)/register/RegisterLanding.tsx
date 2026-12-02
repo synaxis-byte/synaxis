@@ -56,6 +56,9 @@ export function RegisterLanding({ settings: s }: { settings: Settings }) {
           )}
           <div className="flex justify-between gap-4"><dt>Per delegate, early bird</dt><dd className="font-mono">{fee(s.early_fee)}</dd></div>
           <div className="flex justify-between gap-4"><dt>Per delegate, regular</dt><dd className="font-mono">{fee(s.regular_fee)}</dd></div>
+          {s.internal_discount > 0 && (
+            <div className="flex justify-between gap-4"><dt>Heuser students, per delegate</dt><dd className="font-mono">−{formatRs(s.internal_discount)}</dd></div>
+          )}
           <div className="flex justify-between gap-4"><dt>Early bird ends</dt><dd className="font-mono">{formatDate(s.early_bird_deadline)}</dd></div>
           <div className="flex justify-between gap-4"><dt>Registration closes</dt><dd className="font-mono">{formatDate(s.registration_closes_at)}</dd></div>
           <div className="flex justify-between gap-4"><dt>Payment deadline</dt><dd className="font-mono">{formatDate(s.payment_deadline)}</dd></div>

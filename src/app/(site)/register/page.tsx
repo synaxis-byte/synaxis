@@ -8,6 +8,7 @@ import { getUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { getModules, getSettings, registrationState, rulesFrom } from "@/lib/content";
 import { formatDate } from "@/lib/dates";
+import { lockedInternalDiscount, type FeeBreakdown } from "@/lib/fees";
 import { ChargingLoader } from "@/components/ui/Battery";
 import { BH6Image } from "@/components/brand/BH6Image";
 import { RegisterWizard, type WizardValues } from "./RegisterWizard";
@@ -40,7 +41,7 @@ async function RegisterGate({ searchParams }: { searchParams: PageProps<"/regist
   const supabase = await createClient();
   const { data: team } = await supabase
     .from("teams")
-    .select("*, team_members(*), module_preferences(module_id, rank)")
+    .select("*, team_members(*), module_preferences(module_id, rank), payments(status)")
     .eq("owner_id", user.id)
     .maybeSingle();
 
@@ -126,6 +127,7 @@ async function RegisterGate({ searchParams }: { searchParams: PageProps<"/regist
       draftSavedAt={draftSavedAt}
       teamId={team && editing ? team.id : null}
       submittedAt={team && editing ? team.submitted_at : null}
+      lockedInternalDiscount={team && editing ? lockedInternalDiscount(team.payments, team.fee_breakdown as unknown as FeeBreakdown) : undefined}
     />
   );
 }

@@ -8,6 +8,7 @@ import { PaymentRejected, PaymentVerified, WaiversReceived } from "@/lib/email/t
 import { recomputeStatus, teamWaiversComplete } from "@/lib/team-status";
 import { getSettings } from "@/lib/content";
 import { siteWhatsapp } from "@/lib/whatsapp";
+import type { FeeBreakdown } from "@/lib/fees";
 
 type Result<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
 const actor = (s: StaffContext) => ({ id: s.id, email: s.email });
@@ -15,9 +16,9 @@ const actor = (s: StaffContext) => ({ id: s.id, email: s.email });
 export async function verifyPayment(paymentId: string, amount: number | null, note: string): Promise<Result> {
   const staff = await assertStaff("super_admin", "finance");
   const admin = createAdminClient();
-  const { data: p } = await admin.from("payments").select("*, teams(id, reg_code, team_name, head_email, status)").eq("id", paymentId).single();
+  const { data: p } = await admin.from("payments").select("*, teams(id, reg_code, team_name, head_email, status, fee_breakdown)").eq("id", paymentId).single();
   if (!p) return { ok: false, error: "Payment not found." };
-  const team = p.teams as unknown as { id: string; reg_code: string; team_name: string; head_email: string; status: string };
+  const team = p.teams as unknown as { id: string; reg_code: string; team_name: string; head_email: string; status: string; fee_breakdown: FeeBreakdown };
   await admin
     .from("payments")
     .update({ status: "verified", amount: amount ?? p.amount, reviewed_by: staff.id, reviewed_at: new Date().toISOString(), notes: note || null })
@@ -25,7 +26,7 @@ export async function verifyPayment(paymentId: string, amount: number | null, no
   const next = await recomputeStatus(team.id);
   await audit({ actor: actor(staff), action: "payment.verified", entity: "payment", entityId: paymentId, teamId: team.id, before: { status: p.status, team: team.status }, after: { status: "verified", amount: amount ?? p.amount, team: next }, note });
   if (next === "verified" || next === "waiver_pending") {
-    await sendEmail({ to: team.head_email, subject: `${team.reg_code} · Payment verified`, template: "payment-verified", teamId: team.id, sentBy: staff.id, react: PaymentVerified({ teamName: team.team_name, regCode: team.reg_code, waiversDone: next === "verified" }) });
+    await sendEmail({ to: team.head_email, subject: `${team.reg_code} · Payment verified`, template: "payment-verified", teamId: team.id, sentBy: staff.id, react: PaymentVerified({ teamName: team.team_name, regCode: team.reg_code, waiversDone: next === "verified", fee: team.fee_breakdown }) });
   }
   revalidatePath("/admin", "layout");
   return { ok: true };

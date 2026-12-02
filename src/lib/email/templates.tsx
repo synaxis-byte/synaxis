@@ -18,10 +18,11 @@ function FeeTable({ fee }: { fee: FeeBreakdown }) {
       <tbody>
         {f.lines.map((l) => row(l.label, formatRs(l.amount)))}
         {f.discount > 0 && row("Early-bird discount", `−${formatRs(f.discount)}`, false, "#C8102E")}
+        {f.internal > 0 && row(f.internalLabel, `−${formatRs(f.internal)}`, false, "#C8102E")}
         {row("Total", formatRs(f.total), true)}
-        {f.discount > 0 && (
+        {f.saved && (
           <tr>
-            <td colSpan={2} style={{ padding: "8px 0 0", fontSize: 14, fontWeight: 700, color: "#C8102E" }}>You saved {formatRs(f.discount)} with early bird.</td>
+            <td colSpan={2} style={{ padding: "8px 0 0", fontSize: 14, fontWeight: 700, color: "#C8102E" }}>{f.saved}</td>
           </tr>
         )}
       </tbody>
@@ -69,10 +70,11 @@ export function ReceiptReceived({ teamName, regCode }: { teamName: string; regCo
   );
 }
 
-export function PaymentVerified({ teamName, regCode, waiversDone }: { teamName: string; regCode: string; waiversDone: boolean }) {
+export function PaymentVerified({ teamName, regCode, waiversDone, fee }: { teamName: string; regCode: string; waiversDone: boolean; fee: FeeBreakdown }) {
   return (
     <EmailLayout preview={`${regCode}: payment verified`} heading="I am satisfied with my care.">
       <Text style={p}>Payment for <strong>{teamName}</strong> ({regCode}) is verified. Ba-la-la-la-la! 👊</Text>
+      <FeeTable fee={fee} />
       <Text style={p}>
         {waiversDone
           ? "Your waivers are in too. Module allocations will be announced on your dashboard."

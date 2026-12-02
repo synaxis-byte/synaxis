@@ -1,6 +1,8 @@
 import "server-only";
 import { createAdminClient } from "./supabase/admin";
 import { hasRole, type StaffContext } from "./auth";
+import { getSettings } from "./content";
+import { isCollegeEmail } from "./validation/registration";
 
 export type TeamFilters = {
   q?: string;
@@ -21,7 +23,7 @@ export async function listTeams(staff: StaffContext, f: TeamFilters) {
   const admin = createAdminClient();
   let q = admin
     .from("teams")
-    .select("id, reg_code, team_name, status, delegation_type, institution, city, head_name, head_email, head_whatsapp, member_count, total_fee, fee_tier, submitted_at, whatsapp_shared_at, module_preferences(module_id, rank), module_allocations(module_id), payments(status, amount), waivers(received, member_id)");
+    .select("id, reg_code, team_name, status, delegation_type, institution, city, head_name, head_email, head_whatsapp, member_count, total_fee, fee_tier, submitted_at, whatsapp_shared_at, module_preferences(module_id, rank), module_allocations(module_id), payments(status, amount), waivers(received, member_id), team_members(email)");
   if (f.status) q = q.eq("status", f.status as never);
   if (f.type) q = q.eq("delegation_type", f.type as never);
   if (f.tier) q = q.eq("fee_tier", f.tier);
@@ -34,7 +36,7 @@ export async function listTeams(staff: StaffContext, f: TeamFilters) {
   const [col, dir] = (f.sort ?? "submitted_at.desc").split(".");
   const allowed = ["submitted_at", "team_name", "reg_no", "institution", "total_fee", "status"];
   q = q.order(allowed.includes(col) ? col : "submitted_at", { ascending: dir === "asc" });
-  const { data, error } = await q;
+  const [{ data, error }, settings] = await Promise.all([q, getSettings()]);
   if (error) throw new Error(error.message);
   let rows = data ?? [];
   const onlyModules = !hasRole(staff, "super_admin", "finance") ? staff.moduleIds : null;
@@ -45,7 +47,11 @@ export async function listTeams(staff: StaffContext, f: TeamFilters) {
     const id = Number(f.module);
     rows = rows.filter((t) => t.module_allocations.length ? t.module_allocations.some((a) => a.module_id === id) : t.module_preferences.some((p) => p.module_id === id));
   }
-  return rows;
+  // flag internal teams with a non-college member email; the emails themselves stay on the server
+  return rows.map(({ team_members, ...t }) => ({
+    ...t,
+    email_flag: t.delegation_type === "internal" && team_members.some((m) => !isCollegeEmail(m.email, settings.internal_email_domain)),
+  }));
 }
 
 export async function getTeamDetail(staff: StaffContext, id: string) {
