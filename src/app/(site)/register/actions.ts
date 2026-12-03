@@ -9,6 +9,7 @@ import { computeFee, lockedInternalDiscount, type FeeBreakdown } from "@/lib/fee
 import { normalizePkMobile } from "@/lib/phone";
 import { registrationBase, ruleIssues, type RegistrationData } from "@/lib/validation/registration";
 import { sendEmail } from "@/lib/email/send";
+import { recomputeStatus } from "@/lib/team-status";
 import { RegistrationReceived } from "@/lib/email/templates";
 import { siteWhatsapp } from "@/lib/whatsapp";
 import { formatDate } from "@/lib/dates";
@@ -137,6 +138,8 @@ export async function submitRegistration(raw: unknown, teamId?: string): Promise
     return { ok: false, error: "We couldn't save your registration. Please try again in a moment." };
   }
   const t = team as { id: string; reg_code: string; team_name: string };
+  // An edit can change the total (members, delegation type): a paid team that now owes more is no longer "verified".
+  if (teamId) await recomputeStatus(t.id);
 
   await admin.from("registration_drafts").delete().eq("owner_id", user.id);
   await audit({
