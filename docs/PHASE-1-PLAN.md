@@ -259,7 +259,7 @@ feedback, but the submitted amount is the server's.
 - **Staff:** super_admin full access; finance can read teams/payments/waivers and
   update payments; module_head can read teams that have an allocation or preference
   in their module, and update only their module's row.
-- `audit_logs`, `email_logs`: staff read, no client writes.
+- `audit_logs`: super_admin read; `email_logs`: super_admin and finance read. No client writes.
 - `sponsor_inquiries`: anyone can insert (rate-limited server action), staff read.
 
 ### 6.3 Storage (private buckets, signed URLs ≤ 10 min)

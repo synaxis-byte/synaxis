@@ -9,7 +9,7 @@ export const metadata = { title: "Audit log" };
 const PAGE = 50;
 
 export default async function AuditPage(props: PageProps<"/admin/audit">) {
-  await requireStaff("super_admin", "finance");
+  await requireStaff("super_admin");
   const sp = (await props.searchParams) as Record<string, string | undefined>;
   const page = Math.max(0, Number(sp.page ?? 0));
   let q = createAdminClient().from("audit_logs").select("*, teams(reg_code, team_name)", { count: "exact" }).order("created_at", { ascending: false }).range(page * PAGE, page * PAGE + PAGE - 1);
