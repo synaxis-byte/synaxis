@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { TrackedLink } from "@/components/analytics/TrackedLink";
 import { formatDate, formatDateRange } from "@/lib/dates";
 import { formatRs } from "@/lib/fees";
@@ -74,8 +75,8 @@ export function RegisterLanding({ settings: s }: { settings: Settings }) {
           <li>Upload signed waivers. Modules are allocated once payment and waivers are verified.</li>
         </ol>
         <p className="mt-4 text-sm text-[var(--ink-muted)]">
-          By registering you agree to the <a className="plasma-link font-semibold" href="/terms">Terms</a> and{" "}
-          <a className="plasma-link font-semibold" href="/privacy">Privacy Policy</a>.
+          By registering you agree to the <Link className="plasma-link font-semibold" href="/terms">Terms</Link> and{" "}
+          <Link className="plasma-link font-semibold" href="/privacy">Privacy Policy</Link>.
         </p>
       </section>
     </div>

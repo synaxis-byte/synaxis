@@ -18,7 +18,7 @@ export function BentoTile({ m, panel, featured = false }: { m: TileModule; panel
   const href = `/modules/${m.slug}`;
   return (
     <Link
-      href={href}
+      href={href} prefetch
       className={`bento-tile group relative isolate flex h-full flex-col overflow-hidden text-white ${featured ? "min-h-[300px] p-6 sm:p-8" : "min-h-[180px] p-4 sm:p-5"}`}
       style={{ "--panel": panel, background: featured ? "#120B12" : panel } as React.CSSProperties}
     >

@@ -48,11 +48,16 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/dashboard
   const user = await getUser();
   if (!user) redirect("/login?next=/dashboard");
   const supabase = await createClient();
-  const { data: team } = await supabase
-    .from("teams")
-    .select("*, team_members(*), module_preferences(module_id, rank), module_allocations(module_id), payments(*), waivers(*), checkins(*)")
-    .eq("owner_id", user.id)
-    .maybeSingle();
+  const [{ data: team }, bankRes, settings, modules] = await Promise.all([
+    supabase
+      .from("teams")
+      .select("*, team_members(*), module_preferences(module_id, rank), module_allocations(module_id), payments(*), waivers(*), checkins(*)")
+      .eq("owner_id", user.id)
+      .maybeSingle(),
+    supabase.from("payment_details").select("*").eq("id", 1).maybeSingle(), // RLS: empty without a team
+    getSettings(),
+    getModules(),
+  ]);
 
   if (!team) {
     return (
@@ -64,11 +69,6 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/dashboard
     );
   }
 
-  const [settings, modules, bankRes] = await Promise.all([
-    getSettings(),
-    getModules(),
-    supabase.from("payment_details").select("*").eq("id", 1).maybeSingle(),
-  ]);
   const bank = bankRes.data as PaymentDetails | null;
   const status = team.status as TeamStatus;
   const fee = team.fee_breakdown as unknown as FeeBreakdown;

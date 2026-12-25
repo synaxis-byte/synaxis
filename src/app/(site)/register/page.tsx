@@ -37,13 +37,17 @@ async function RegisterGate({ searchParams }: { searchParams: PageProps<"/regist
     return <RegisterLanding settings={await getSettings()} />;
   }
 
-  const [settings, modules] = await Promise.all([getSettings(), getModules()]);
   const supabase = await createClient();
-  const { data: team } = await supabase
-    .from("teams")
-    .select("*, team_members(*), module_preferences(module_id, rank), payments(status)")
-    .eq("owner_id", user.id)
-    .maybeSingle();
+  const [settings, modules, { data: team }, { data: draft }] = await Promise.all([
+    getSettings(),
+    getModules(),
+    supabase
+      .from("teams")
+      .select("*, team_members(*), module_preferences(module_id, rank), payments(status)")
+      .eq("owner_id", user.id)
+      .maybeSingle(),
+    supabase.from("registration_drafts").select("data, step, updated_at").eq("owner_id", user.id).maybeSingle(),
+  ]);
 
   if (team && !editing) redirect("/dashboard");
   const state = registrationState(settings, new Date());
@@ -107,13 +111,10 @@ async function RegisterGate({ searchParams }: { searchParams: PageProps<"/regist
       agree_conduct: true,
       agree_media: true,
     } as Partial<WizardValues>;
-  } else {
-    const { data: draft } = await supabase.from("registration_drafts").select("data, step, updated_at").eq("owner_id", user.id).maybeSingle();
-    if (draft) {
-      initial = draft.data as Partial<WizardValues>;
-      initialStep = draft.step;
-      draftSavedAt = draft.updated_at;
-    }
+  } else if (draft) {
+    initial = draft.data as Partial<WizardValues>;
+    initialStep = draft.step;
+    draftSavedAt = draft.updated_at;
   }
 
   return (

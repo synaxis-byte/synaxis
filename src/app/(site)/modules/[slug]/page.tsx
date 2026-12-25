@@ -294,6 +294,7 @@ export default async function ModulePage(props: PageProps<"/modules/[slug]">) {
               <Link
                 key={dir}
                 href={`/modules/${x.slug}`}
+                prefetch
                 className={`group flex items-center gap-4 overflow-hidden rounded-[var(--radius)] border border-[var(--line)] bg-[var(--surface)] p-3 pr-5 transition-transform hover:-translate-y-0.5 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)] motion-reduce:transition-none ${dir === "Next" ? "sm:flex-row-reverse sm:text-right" : ""}`}
               >
                 <span className="h-16 w-16 shrink-0 overflow-hidden rounded-xl" style={{ background: readableOnWhite(x.accent) }}>
