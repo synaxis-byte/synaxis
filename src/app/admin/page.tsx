@@ -4,7 +4,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { formatRs } from "@/lib/fees";
 import { STATUS_LABEL, type TeamStatus } from "@/lib/types";
 
-export const instant = false;
+/** Seconds the browser may reuse this page when switching tabs. Saving anything in admin clears it. */
+export const unstable_dynamicStaleTime = 30;
 export const metadata = { title: "Overview" };
 
 function Stat({ label, value, sub }: { label: string; value: string | number; sub?: string }) {

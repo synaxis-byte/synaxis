@@ -1,7 +1,8 @@
 import { requireStaff } from "@/lib/auth";
 import { getModules } from "@/lib/content";
 
-export const instant = false;
+/** Seconds the browser may reuse this page when switching tabs. Saving anything in admin clears it. */
+export const unstable_dynamicStaleTime = 30;
 export const metadata = { title: "Exports" };
 
 export default async function ExportsPage() {

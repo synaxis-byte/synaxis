@@ -4,7 +4,8 @@ import { getModules } from "@/lib/content";
 import { formatDate } from "@/lib/dates";
 import { BroadcastForm } from "@/components/admin/BroadcastForm";
 
-export const instant = false;
+/** Seconds the browser may reuse this page when switching tabs. Saving anything in admin clears it. */
+export const unstable_dynamicStaleTime = 30;
 export const metadata = { title: "Emails" };
 
 export default async function EmailsPage(props: PageProps<"/admin/emails">) {

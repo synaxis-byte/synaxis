@@ -1,8 +1,10 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { getStaff, getUser } from "@/lib/auth";
 import { AdminNav } from "./AdminNav";
+import { AdminSkeleton } from "./AdminSkeleton";
 import { Logo } from "@/components/brand/Logo";
 import { ThemeToggle } from "@/components/site/ThemeToggle";
 
@@ -29,10 +31,10 @@ export async function AdminShell({ children }: { children: React.ReactNode }) {
     <div className="relative flex min-h-dvh flex-col bg-blueprint lg:flex-row">
       <aside className="border-b border-[var(--line)] bg-[var(--surface)] lg:sticky lg:top-0 lg:h-dvh lg:w-60 lg:shrink-0 lg:border-b-0 lg:border-r">
         <div className="flex items-center justify-between gap-3 px-4 py-4">
-          <a href="/admin" className="flex flex-col">
+          <Link href="/admin" className="flex flex-col">
             <Logo className="h-4 w-auto" />
             <span className="mt-1 font-mono text-[10px] uppercase tracking-[0.25em] text-[var(--ink-muted)]">Cabinet lab</span>
-          </a>
+          </Link>
           <div className="lg:hidden"><ThemeToggle compact /></div>
         </div>
         <AdminNav roles={staff.roles} />
@@ -46,18 +48,6 @@ export async function AdminShell({ children }: { children: React.ReactNode }) {
       <main id="main" className="min-w-0 flex-1 px-4 py-6 sm:px-8 sm:py-8">
         <Suspense fallback={<AdminSkeleton />}>{children}</Suspense>
       </main>
-    </div>
-  );
-}
-
-/** Skeleton: Hiro's blueprint grid lines drawing in. */
-function AdminSkeleton() {
-  return (
-    <div className="mx-auto max-w-6xl space-y-4" aria-busy="true" aria-label="Loading">
-      <div className="skeleton h-4 w-32" />
-      <div className="skeleton h-9 w-64" />
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton h-24" />)}</div>
-      <div className="skeleton h-72" />
     </div>
   );
 }

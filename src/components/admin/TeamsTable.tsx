@@ -40,7 +40,7 @@ export const statusTone: Record<string, string> = {
   draft: "bg-[var(--surface-2)]",
 };
 
-export function TeamsTable({ rows, modules, canBulk, baseQuery }: { rows: Row[]; modules: Module[]; canBulk: boolean; baseQuery: string }) {
+export function TeamsTable({ rows, modules, canBulk, baseQuery }: { rows: Row[]; modules: Pick<Module, "id" | "name">[]; canBulk: boolean; baseQuery: string }) {
   const [sel, setSel] = useState<Set<string>>(new Set());
   const all = rows.length > 0 && sel.size === rows.length;
   const name = useMemo(() => Object.fromEntries(modules.map((m) => [m.id, m.name])), [modules]);

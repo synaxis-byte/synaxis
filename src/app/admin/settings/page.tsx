@@ -6,7 +6,8 @@ import { savePaymentDetails, saveSettings } from "../content/actions";
 import { MapField } from "@/components/admin/MapField";
 import { EarlyBirdPreviewToggle } from "@/components/earlybird/EarlyBirdPreviewToggle";
 
-export const instant = false;
+/** Seconds the browser may reuse this page when switching tabs. Saving anything in admin clears it. */
+export const unstable_dynamicStaleTime = 30;
 export const metadata = { title: "Settings" };
 
 export default async function SettingsPage() {

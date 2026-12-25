@@ -3,7 +3,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getModules, getSettings } from "@/lib/content";
 import { AllocationTool } from "@/components/admin/AllocationTool";
 
-export const instant = false;
+/** Seconds the browser may reuse this page when switching tabs. Saving anything in admin clears it. */
+export const unstable_dynamicStaleTime = 30;
 export const metadata = { title: "Allocation" };
 
 export default async function AllocationPage() {

@@ -1,7 +1,8 @@
 import { requireStaff } from "@/lib/auth";
 import { BH6_ASSETS, bh6 } from "@/lib/bh6-assets";
 
-export const instant = false;
+/** Seconds the browser may reuse this page when switching tabs. Saving anything in admin clears it. */
+export const unstable_dynamicStaleTime = 30;
 export const metadata = { title: "Assets" };
 
 /** Which Big Hero 6 images are real vs still placeholders/missing. */

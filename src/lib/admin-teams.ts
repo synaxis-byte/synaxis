@@ -56,16 +56,18 @@ export async function listTeams(staff: StaffContext, f: TeamFilters) {
 
 export async function getTeamDetail(staff: StaffContext, id: string) {
   const admin = createAdminClient();
-  const { data } = await admin
+  const [{ data }, { data: log }] = await Promise.all([
+    admin
     .from("teams")
     .select("*, team_members(*), module_preferences(module_id, rank), module_allocations(module_id), payments(*), waivers(*), checkins(*)")
     .eq("id", id)
-    .maybeSingle();
+    .maybeSingle(),
+    admin.from("audit_logs").select("*").eq("team_id", id).order("created_at", { ascending: false }).limit(30),
+  ]);
   if (!data) return null;
   if (!hasRole(staff, "super_admin", "finance")) {
     const ok = data.module_preferences.some((p) => staff.moduleIds.includes(p.module_id)) || data.module_allocations.some((a) => staff.moduleIds.includes(a.module_id));
     if (!ok) return null;
   }
-  const { data: log } = await admin.from("audit_logs").select("*").eq("team_id", id).order("created_at", { ascending: false }).limit(30);
   return { ...data, audit: log ?? [] };
 }

@@ -1,10 +1,12 @@
+import Form from "next/form";
 import Link from "next/link";
 import { requireStaff } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { formatDate } from "@/lib/dates";
 import { Empty } from "@/components/ui/Empty";
 
-export const instant = false;
+/** Seconds the browser may reuse this page when switching tabs. Saving anything in admin clears it. */
+export const unstable_dynamicStaleTime = 30;
 export const metadata = { title: "Audit log" };
 const PAGE = 50;
 
@@ -21,14 +23,14 @@ export default async function AuditPage(props: PageProps<"/admin/audit">) {
     <div className="mx-auto max-w-6xl">
       <p className="font-mono text-xs uppercase tracking-[0.2em] text-[var(--primary-text)]">Flight recorder</p>
       <h1 className="font-display text-3xl font-extrabold">Audit log</h1>
-      <form className="card mt-4 flex flex-wrap gap-3 p-4">
+      <Form key={`${sp.action}|${sp.actor}`} action="/admin/audit" className="card mt-4 flex flex-wrap gap-3 p-4">
         <select name="action" defaultValue={sp.action ?? ""} className="field max-w-xs" aria-label="Action">
           <option value="">All actions</option>
           {["payment.", "waiver.", "team.", "modules.", "content.", "settings.", "role.", "email.", "export.", "checkin."].map((a) => <option key={a} value={a}>{a.replace(".", "")}</option>)}
         </select>
         <input name="actor" defaultValue={sp.actor} placeholder="Actor email" className="field max-w-xs" />
         <button className="btn btn-primary">Filter</button>
-      </form>
+      </Form>
       {!data?.length ? <div className="card mt-4"><Empty title="No entries" /></div> : (
         <div className="card mt-4 overflow-x-auto">
           <table className="w-full min-w-[800px] text-sm">

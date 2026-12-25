@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { requireStaff, hasRole } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { formatDate } from "@/lib/dates";
@@ -8,7 +9,8 @@ import { DeleteButton, InquiryToggle } from "@/components/admin/DeleteButton";
 import { MediaUpload } from "@/components/admin/MediaUpload";
 import { saveCouncil, saveFaq, saveModule, saveSponsor } from "./actions";
 
-export const instant = false;
+/** Seconds the browser may reuse this page when switching tabs. Saving anything in admin clears it. */
+export const unstable_dynamicStaleTime = 30;
 export const metadata = { title: "Content" };
 
 const TABS = [
@@ -38,11 +40,13 @@ export default async function ContentPage(props: PageProps<"/admin/content">) {
         ))}
       </nav>
       <div className="mt-6">
+        <Suspense key={tab} fallback={<div className="skeleton h-72" aria-busy="true" aria-label="Loading" />}>
         {tab === "modules" && <Modules admin={admin} isSuper={isSuper} moduleIds={staff.moduleIds} />}
         {tab === "faqs" && <Faqs admin={admin} />}
         {tab === "council" && <Council admin={admin} />}
         {tab === "sponsors" && <Sponsors admin={admin} />}
         {tab === "inquiries" && <Inquiries admin={admin} />}
+        </Suspense>
       </div>
     </div>
   );

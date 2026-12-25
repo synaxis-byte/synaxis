@@ -4,7 +4,8 @@ import { ActionForm, F } from "@/components/admin/ActionForm";
 import { DeleteButton } from "@/components/admin/DeleteButton";
 import { addRole } from "../content/actions";
 
-export const instant = false;
+/** Seconds the browser may reuse this page when switching tabs. Saving anything in admin clears it. */
+export const unstable_dynamicStaleTime = 30;
 export const metadata = { title: "Roles" };
 
 export default async function RolesPage() {

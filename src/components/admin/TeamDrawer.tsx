@@ -24,7 +24,7 @@ type Team = {
 };
 
 /** Detail drawer — inflates out of Baymax's charging case. */
-export function TeamDrawer({ team, modules, internalDomain, closeHref, canFinance, canSuper }: { team: Team; modules: Module[]; internalDomain: string; closeHref: string; canFinance: boolean; canSuper: boolean; paymentDeadline: string }) {
+export function TeamDrawer({ team, modules, internalDomain, closeHref, canFinance, canSuper }: { team: Team; modules: Pick<Module, "id" | "name">[]; internalDomain: string; closeHref: string; canFinance: boolean; canSuper: boolean; paymentDeadline: string }) {
   const router = useRouter();
   const panel = useRef<HTMLDivElement>(null);
   const [pending, start] = useTransition();

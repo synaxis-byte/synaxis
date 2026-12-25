@@ -1,24 +1,23 @@
+import Form from "next/form";
 import Link from "next/link";
-import { requireStaff, hasRole } from "@/lib/auth";
+import { Suspense } from "react";
+import { requireStaff, hasRole, type StaffContext } from "@/lib/auth";
 import { listTeams, getTeamDetail, type TeamFilters } from "@/lib/admin-teams";
 import { getModules, getSettings } from "@/lib/content";
 import { STATUS_LABEL, type TeamStatus } from "@/lib/types";
 import { TeamsTable } from "@/components/admin/TeamsTable";
 import { TeamDrawer } from "@/components/admin/TeamDrawer";
 
-export const instant = false;
+/** Seconds the browser may reuse this page when switching tabs. Saving anything in admin clears it. */
+export const unstable_dynamicStaleTime = 30;
 export const metadata = { title: "Teams" };
 
 export default async function TeamsPage(props: PageProps<"/admin/teams">) {
   const staff = await requireStaff();
   const sp = (await props.searchParams) as Record<string, string | undefined>;
   const filters: TeamFilters = { q: sp.q, status: sp.status, module: sp.module, type: sp.type, tier: sp.tier, from: sp.from, to: sp.to, sort: sp.sort };
-  const [rows, modules, settings, detail] = await Promise.all([
-    listTeams(staff, filters),
-    getModules(),
-    getSettings(),
-    sp.team ? getTeamDetail(staff, sp.team) : Promise.resolve(null),
-  ]);
+  const rows = listTeams(staff, filters); // not awaited here: the list streams in below
+  const modules = (await getModules()).map(({ id, name }) => ({ id, name }));
   const qs = (extra: Record<string, string | undefined>) => {
     const p = new URLSearchParams();
     for (const [k, v] of Object.entries({ ...sp, ...extra })) if (v) p.set(k, v);
@@ -31,7 +30,7 @@ export default async function TeamsPage(props: PageProps<"/admin/teams">) {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="font-mono text-xs uppercase tracking-[0.2em] text-[var(--primary-text)]">Blueprint · teams</p>
-          <h1 className="font-display text-3xl font-extrabold">Teams <span className="font-mono text-lg text-[var(--ink-muted)]">{rows.length}</span></h1>
+          <h1 className="font-display text-3xl font-extrabold">Teams <Suspense><Count rows={rows} /></Suspense></h1>
         </div>
         {hasRole(staff, "super_admin", "finance") && (
           <div className="flex gap-2">
@@ -41,7 +40,7 @@ export default async function TeamsPage(props: PageProps<"/admin/teams">) {
         )}
       </div>
 
-      <form className="card mt-5 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-6" role="search">
+      <Form key={`form-${exportQs}`} action="/admin/teams" className="card mt-5 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-6" role="search">
         <label className="lg:col-span-2">
           <span className="sr-only">Search</span>
           <input name="q" defaultValue={sp.q} placeholder="Search team, ID, school, head…" className="field" />
@@ -78,7 +77,7 @@ export default async function TeamsPage(props: PageProps<"/admin/teams">) {
           <button className="btn btn-primary">Apply</button>
           <Link href="/admin/teams" className="btn btn-ghost">Reset</Link>
         </div>
-      </form>
+      </Form>
 
       <div className="mt-3 flex flex-wrap gap-2 text-xs">
         {(["under_review", "pending_payment", "waiver_pending", "verified", "modules_allocated"] as TeamStatus[]).map((s) => (
@@ -88,19 +87,56 @@ export default async function TeamsPage(props: PageProps<"/admin/teams">) {
         ))}
       </div>
 
-      <TeamsTable rows={rows as never} modules={modules} canBulk={hasRole(staff, "super_admin")} baseQuery={qs({ team: undefined })} />
+      <Suspense key={`list-${exportQs}`} fallback={<div className="skeleton mt-4 h-96" aria-busy="true" aria-label="Loading teams" />}>
+        <Table rows={rows} modules={modules} canBulk={hasRole(staff, "super_admin")} baseQuery={qs({ team: undefined })} />
+      </Suspense>
 
-      {detail && (
-        <TeamDrawer
-          team={detail as never}
-          modules={modules}
-          internalDomain={settings.internal_email_domain}
-          closeHref={qs({ team: undefined })}
-          canFinance={hasRole(staff, "super_admin", "finance")}
-          canSuper={hasRole(staff, "super_admin")}
-          paymentDeadline={settings.payment_deadline}
-        />
+      {sp.team && (
+        <Suspense key={`team-${sp.team}`} fallback={<DrawerSkeleton />}>
+          <Drawer staff={staff} id={sp.team} modules={modules} closeHref={qs({ team: undefined })} />
+        </Suspense>
       )}
+    </div>
+  );
+}
+
+type Rows = ReturnType<typeof listTeams>;
+type ModuleName = { id: number; name: string };
+
+async function Count({ rows }: { rows: Rows }) {
+  return <span className="font-mono text-lg text-[var(--ink-muted)]">{(await rows).length}</span>;
+}
+
+async function Table({ rows, ...props }: { rows: Rows; modules: ModuleName[]; canBulk: boolean; baseQuery: string }) {
+  return <TeamsTable rows={(await rows) as never} {...props} />;
+}
+
+async function Drawer({ staff, id, modules, closeHref }: { staff: StaffContext; id: string; modules: ModuleName[]; closeHref: string }) {
+  const [team, settings] = await Promise.all([getTeamDetail(staff, id), getSettings()]);
+  if (!team) return null;
+  return (
+    <TeamDrawer
+      team={team as never}
+      modules={modules}
+      internalDomain={settings.internal_email_domain}
+      closeHref={closeHref}
+      canFinance={hasRole(staff, "super_admin", "finance")}
+      canSuper={hasRole(staff, "super_admin")}
+      paymentDeadline={settings.payment_deadline}
+    />
+  );
+}
+
+/** Opens the drawer at once; the team's details replace it. */
+function DrawerSkeleton() {
+  return (
+    <div className="fixed inset-0 z-[80]" aria-busy="true" aria-label="Loading team">
+      <div className="absolute inset-0 bg-[#0b1220]/50 backdrop-blur-[2px]" />
+      <div className="absolute inset-y-0 right-0 w-full max-w-2xl space-y-4 bg-[var(--bg)] p-5 shadow-2xl sm:rounded-l-[var(--radius)]">
+        <div className="skeleton h-16" />
+        <div className="skeleton h-48" />
+        <div className="skeleton h-72" />
+      </div>
     </div>
   );
 }

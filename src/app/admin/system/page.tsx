@@ -3,7 +3,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { formatDate } from "@/lib/dates";
 import { TestEmailButton } from "./TestEmailButton";
 
-export const instant = false;
+/** Seconds the browser may reuse this page when switching tabs. Saving anything in admin clears it. */
+export const unstable_dynamicStaleTime = 30;
 export const metadata = { title: "System" };
 
 type Check = { label: string; ok: boolean; detail?: string };
@@ -35,7 +36,7 @@ export default async function SystemPage() {
     admin.from("faqs").select("id", { count: "exact", head: true }),
     admin.from("payment_details").select("iban").eq("id", 1).maybeSingle(),
     admin.storage.listBuckets(),
-    admin.auth.admin.listUsers({ perPage: 1000 }),
+    admin.auth.admin.listUsers({ perPage: 1 }),
     admin.from("profiles").select("id", { count: "exact", head: true }),
     admin.from("user_roles").select("role"),
     admin.from("email_logs").select("status, error, created_at").order("created_at", { ascending: false }).limit(1).maybeSingle(),
@@ -60,7 +61,7 @@ export default async function SystemPage() {
       return { label: `Bucket “${id}” (${pub ? "public" : "private"})`, ok: !!b && b.public === pub, detail: b ? `limit ${Math.round(Number(b.file_size_limit ?? 0) / 1048576)} MB` : "missing" };
     }),
   });
-  const userCount = users.data?.users.length ?? 0;
+  const userCount = (users.data && "total" in users.data ? users.data.total : 0);
   checks.push({
     group: "Auth",
     items: [{ label: "Every user has a profile (signup trigger)", ok: (profiles.count ?? 0) >= userCount, detail: `${userCount} users · ${profiles.count ?? 0} profiles` }],
